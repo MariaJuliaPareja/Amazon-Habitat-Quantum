@@ -1,0 +1,25 @@
+small n=12 couplings=66 k_opt=4 n_near=2
+  uniform random               p_opt 2.44e-04 p_near 4.88e-04 p_feas 0.06 evals 0 cnot 0 0.0s
+  SA restarts (same QUBO)      p_opt 0.00e+00 p_near 5.04e-01 p_feas 0.51 evals 0 cnot 0 0.2s
+  SA restarts (hard budget)    p_opt 5.53e-02 p_near 7.75e-02 p_feas 1.00 evals 0 cnot 0 0.2s
+  BF-DCQO (10 iterations)      p_opt 1.03e-03 p_near 3.32e-01 p_feas 0.48 evals 10 cnot 528 4.0s
+  BF-DCQO last iteration       p_opt 6.93e-07 p_near 9.52e-01 p_feas 0.96 evals 10 cnot 528 0.0s
+  DCQO, no bias (1 shot type)  p_opt 7.52e-04 p_near 3.02e-03 p_feas 0.06 evals 1 cnot 528 0.0s
+  digitized annealing K=50     p_opt 6.53e-04 p_near 1.49e-01 p_feas 0.43 evals 1 cnot 6600 0.8s
+  QAOA p=1                     p_opt 1.67e-03 p_near 6.07e-03 p_feas 0.27 evals 32 cnot 132 1.0s
+  QAOA p=3                     p_opt 1.05e-02 p_near 2.95e-02 p_feas 0.37 evals 120 cnot 396 6.6s
+  CVaR-QAOA p=3                p_opt 1.09e-02 p_near 2.91e-02 p_feas 0.29 evals 120 cnot 396 7.7s
+  warm-start QAOA p=1          p_opt 2.18e-03 p_near 7.69e-03 p_feas 0.29 evals 35 cnot 132 1.1s
+  FALQON 30 layers             p_opt 1.86e-03 p_near 2.99e-02 p_feas 0.30 evals 30 cnot 3960 5.9s
+  RQAOA (single answer)        p_opt 0.00e+00 p_near 1.00e+00 p_feas 1.00 evals -1 cnot 132 2.7s
+  XY-QAOA p=2, no penalty k=3  p_opt 0.00e+00 p_near 2.55e-02 p_feas 0.74 evals 74 cnot 360 0.0s
+  XY-QAOA p=2, no penalty k=4  p_opt 1.44e-03 p_near 1.44e-03 p_feas 0.00 evals 75 cnot 360 0.0s
+  XY-QAOA p=2, no penalty k=5  p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.00 evals 73 cnot 360 0.0s
+  XY-QAOA p=2, no penalty sweep k=3..5 p_opt 4.80e-04 p_near 8.96e-03 p_feas 0.25 evals 222 cnot 360 14.3s
+  XY-QAOA p=2, penalty k=3     p_opt 0.00e+00 p_near 4.42e-02 p_feas 0.86 evals 82 cnot 360 0.0s
+  XY-QAOA p=2, penalty k=4     p_opt 9.78e-03 p_near 9.78e-03 p_feas 0.01 evals 120 cnot 360 0.0s
+  XY-QAOA p=2, penalty k=5     p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.00 evals 86 cnot 360 0.0s
+  XY-QAOA p=2, penalty sweep k=3..5 p_opt 3.26e-03 p_near 1.80e-02 p_feas 0.29 evals 288 cnot 360 17.6s
+  uniform random at k=3        p_opt 0.00e+00 p_near 4.55e-03 p_feas 0.68 evals 0 cnot 0 0.0s
+  uniform random at k=4        p_opt 2.02e-03 p_near 2.02e-03 p_feas 0.01 evals 0 cnot 0 0.0s
+  uniform random at k=5        p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.00 evals 0 cnot 0 0.0s

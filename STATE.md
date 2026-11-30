@@ -1,0 +1,158 @@
+# Project state: Amazon Habitat Quantum (Challenge 4)
+
+Updated 2026-11-30 by Kevin (branch `kevin`). Tags: [measured] from a script or log in this repo,
+[derived] worked out, [inferred], [assumed], [unverified] not re-run here.
+
+The organisers' data used for this update (official `meta.json` for small and medium, and
+`data/processed/`) was kept out of the repository due to privacy concerns (see section 5).
+
+## 1. Where things stand
+
+| Piece | Status | Where |
+|---|---|---|
+| Data validation and preprocessing, all three instances | done; rerun today with official `meta.json` for small and medium | `src/prepare_data.py`, `data/processed/` |
+| Official `meta.json` for small and medium | **available** in the organisers' challenge folder; used for all results here, not committed (privacy) | `data/amazon/{small,medium}/meta.json` (local only) |
+| Exact constrained optimum, small and medium | done by enumeration [measured] | section 3 |
+| Fog-of-War explorer (PFS discover, swap cells, budget cap, fill) | done, exact chunk solver | `src/fog_of_war_demo.py` |
+| BF-DCQO in Ket, chunk hook | done | `src/bf_dcqo.py` |
+| BF-DCQO vs brute force on `large` chunks | script exists; README claim 5/6 warm, 6/6 cold [unverified, not re-run here] | `tests/test_bf_dcqo.py` |
+| Full Fog-of-War with BF-DCQO on `large` | H = -1.768 vs -1.874 exact chunks [unverified, from README] | `figures/fog_of_war_large_bfdcqo.gif` |
+| Quantum-method comparison on small (3 seeds) and medium (seed 0), per-shot metrics | done [measured] | `results/cmp_*.csv`, `scripts/quantum_compare.py` |
+| HUBO (higher-power budget penalty) check | done [measured] | `results/hubo_small.csv`, `scripts/hubo_*.py` |
+| Greedy, SA (dwave-samplers), D-Wave QPU, D-Wave hybrid CQM | not started (`src/greedy.py` etc. named in README, do not exist) | |
+| LNCC run | not started (needs LNCC access through VPN and JupyterHub) | |
+
+## 2. New material folded in today
+
+- `src/bf_dcqo.py` and `tests/test_bf_dcqo.py`: the loose copies sent today are byte-identical to
+  the ones in the zip snapshot.
+- `reference/gemini_pennylane_qubo_cvar.py`: Gemini-written alternative, kept as reference, not
+  wired in. What it does: coverage `alpha (a.x - 1)^2 - beta a.x`, connectivity `gamma`, budget
+  either with 5 slack qubits (equality `c~.x + s = 1`, slack step 1/31 of B) or as
+  `lambda (c~.x - 0.95)^2` without slack; CVaR-QAOA in **PennyLane**. I checked its QUBO and Ising
+  algebra by hand: correct [derived]. Caveats: PennyLane, not Ket; 5 slack qubits take medium from
+  20 to 25 qubits (16 MB to 0.5 GB statevector); CVaR-QAOA in Ket already exists in the toolkit
+  (`run_qaoa(..., cvar_alpha=...)`).
+- `hackathon_challenges.pdf`, Ch4 (pp. 16-19) and judging (pp. 20-21). Points that steer the work:
+  "Nobody expects a quantum speedup here"; judged on formulation, solution quality, "how often your
+  circuit returns good plans within budget" and how the method scales; medium is "where you can tell
+  exactly how well your quantum solver does"; slack variables count toward the qubit limit;
+  technical criteria 50 % (baseline, quantum methodology, benchmarking with scaling), code 20 %,
+  pitch 10 %, SDG formulation and impact 20 %; code due two hours before presentations.
+
+## 3. Facts measured today
+
+**The scratch benchmark model is the project objective.** [measured, `objective_match.py` run]
+The model in `scripts/ch4_bfdcqo_bench.py` (`-sum_h (u_h - u_h^2/2) - beta.. - gamma..`,
+beta = gamma = 0.05) equals `0.5 x` the project objective in `problem.npz` (beta = gamma = 0.1)
+minus 2 on small (max residual 2e-15). On medium it is not exactly affine because the project clips
+`a_ih` to the deficit and the scratch model does not: cells 787 and 811 hold 401.9 and 314.1 ha of
+flooded forest against a deficit of 269.2 ha. Both models pick the same constrained optimum on both
+instances, so the results below hold for the project objective. Note: `fog_of_war_demo.py` uses
+beta = gamma = 0.05 on the project scale, i.e. half the connectivity weight of `problem.npz`.
+
+| | small | medium |
+|---|---|---|
+| free cells | 12 | 20 |
+| budget B | 15,609 | 22,472 |
+| plans within budget | 233 / 4,096 | 10,281 / 1,048,576 |
+| optimum (cell ids) | 798, 799, 801, 804 | 21, 23, 798, 799, 800, 801 |
+| budget used by the optimum | 99.5 % | 99.3 % |
+| project objective at the optimum | 0.1382 | -0.6028 |
+
+**Per-shot probability of the exact optimum** (P_opt; P_near = feasible and within 1 %).
+Small: mean of 3 seeds. Medium: seed 0. Budget for gate-based solvers: Lagrangian penalty
+`mu cost/B` (mu = 1 small, 1.58 medium: the smallest grid value whose unconstrained optimum is
+feasible). [measured]
+
+| method | small P_opt | medium P_opt | medium P_near | two-qubit gates (medium) |
+|---|---|---|---|---|
+| uniform random | 2.4e-4 | 9.5e-7 | 4.8e-6 | 0 |
+| **SA, budget as hard constraint** (classical baseline) | **5.4e-2** | **9.0e-3** | 2.0e-2 | 0 |
+| SA on the same penalty QUBO | 0 | 0 | 0.35 | 0 |
+| BF-DCQO, 10 iterations pooled | 1.1e-3 | 5.3e-4 | 0.13 | 1,520 |
+| BF-DCQO, last iteration only | 6.9e-7 | 7.0e-7 | 0.85 | 1,520 |
+| digitized annealing, 50 steps | 6.5e-4 | 2.5e-4 | 2.0e-3 | 19,000 |
+| QAOA p = 3 | 1.1e-2 | 3.4e-4 | 2.4e-3 | 1,140 |
+| CVaR-QAOA p = 3 | 1.1e-2 | 7.6e-4 | 7.9e-3 | 1,140 |
+| warm-start QAOA p = 1 | 2.4e-3 | 7.5e-5 | 3.9e-4 | 380 |
+| FALQON 30 layers | 1.9e-3 | 6.0e-5 | 4.1e-4 | 11,400 |
+| RQAOA (one answer) | 0 (within 1 %) | 0 (within 1 %) | 1 | 380 |
+| XY-QAOA p = 2, k = 6, with penalty | n/a | 0 in 200,000 shots | 0 | 920 |
+| uniform random over 6-cell plans | n/a | 2.6e-5 | 2.6e-5 | 0 |
+
+Reading: no quantum method beats the classical SA that enforces the budget. BF-DCQO's last
+iteration concentrates 85 % (medium) on plans within 1 % of the optimum, but almost never on the
+optimum itself: the penalty QUBO's own optimum is a different plan (duality gap below). The XY rows
+in `cmp_medium_0.csv` used k = 3, 4, 5 and cannot contain the k = 6 optimum. `xy_k6_medium.py`
+fills that gap: at k = 6, XY-QAOA returns a plan within budget in only 1-2 of 100,000 shots (with
+or without the penalty), ten times worse than drawing 6-cell plans uniformly (2.6 per 10,000), and
+never the optimum. Fixing the cell count does not encode the budget: only 10 of the 38,760
+six-cell plans are affordable.
+
+**Why the budget penalty misleads (duality gap).** [derived, measured] A linear price
+`mu cost/B` does not make the constrained optimum the penalty's optimum for any mu on a 121-point
+grid from 0.001 to 1000 (`hubo_gap.py`): the best affordable plan spends 99.3-99.5 % of B, and a
+price high enough to stop overspending already favours a cheaper plan. Higher powers `mu (cost/B)^p` (HUBO for p >= 3) do not fix it: rank of the true optimum under
+the encoding, small 82/58/46/44 for p = 1/2/3/4; BF-DCQO P_opt on small 0.105 / 0.147 / 0.130 /
+0.101 % with 528 / 528 / 5,808 / 29,568 two-qubit gates. Best encoding: squared penalty, which is
+still a QUBO. The project's unbalanced penalty (`src/bf_dcqo.py`) is also a relaxation of this kind,
+so the same gap can occur [inferred, not measured].
+
+## 4. Two BF-DCQO implementations exist
+
+Kevin's `qhack` toolkit (`qhack/bfdcqo.py`, Ket and QLM backends, tested and reviewed; the toolkit
+repository is private for now) and this repo (`src/bf_dcqo.py`) differ. All from reading the code:
+
+| | `qhack` toolkit (follows arXiv:2405.13898 and 2409.04477) | `src/bf_dcqo.py` |
+|---|---|---|
+| schedule | lambda = sin^2[(pi/2) sin^2(pi t / 2T)] | lambda = sin^2(pi t / 2T) |
+| Trotter times | t_k = k dt | midpoints (s + 1/2) dt |
+| bias rule | <Z> of best 2 % of all shots; last step sign x 5 | <Z> of best 10 % of **feasible** shots, count-weighted; no sign step |
+| warm start | none | h_b = 0.5 (1 - 2 x0) from the current plan |
+| budget | any QUBO given to it | built in: unbalanced penalty, l1 = 0.9, l2 = 0.1 of objective scale |
+| defaults | 10 iterations x 1000 shots | 4 iterations x 4000 shots |
+| backends | Ket, QLM (LNCC LinAlg) | Ket |
+| CD evolution | explicit Pauli rotations | Ket `evolve` of the summed CD operator (exact or Trotterised: [unverified]) |
+
+The benchmark numbers in section 3 come from the toolkit version, not this one.
+
+## 5. Open items
+
+Open decisions:
+- Which BF-DCQO is canonical for the pitch (section 4), or keep both and compare once on medium.
+- Budget encoding: unbalanced penalty (current), squared penalty, slack qubits (Gemini file), or
+  budget kept exact inside the Fog-of-War chunk loop (classical feasibility check around a
+  quantum sampler).
+
+Data: the organisers' data added in this update (official `meta.json` for small and medium, and
+`data/processed/`) was kept out of the repository due to privacy concerns. The `cells.csv` files
+and `large/meta.json` were already committed on `feat/fog-of-war-bf-dcqo`; this branch does not
+touch them. To reproduce, copy `small/meta.json` and `medium/meta.json` from
+`challenge_4_habitat_protection/data/amazon/` into `data/amazon/` and run `src/prepare_data.py`
+on each instance.
+
+Work not started:
+- Greedy, SA, D-Wave QPU and hybrid CQM baselines (README lists files that do not exist yet).
+- `src/evaluate.py` (common metrics, MILP reference for `large`).
+- Port `scripts/*.py` off the organisers' `conserv` package to `src/prepare_data.py` loaders, so
+  the results regenerate from this repo alone.
+- Make `tests/test_bf_dcqo.py` a pytest file with assertions (now a script that prints).
+- LNCC run of the BF-DCQO chunks.
+
+## 6. Reproducing the results
+
+Scripts in `scripts/` need the `qhack` toolkit installed (private for now) and take the
+organisers' `conserv` package and data folder as arguments (neither is in this repo):
+
+```
+python -I scripts/quantum_compare.py scripts <conserv_parent> <data> small 0 results/cmp_small_0.csv
+python -I scripts/hubo_gap.py scripts <conserv_parent> <data>
+python -I scripts/hubo_bfdcqo.py scripts <conserv_parent> <data> small results/hubo_small.csv 0 1 2
+python -I scripts/xy_k6_medium.py scripts <conserv_parent> <data> 0 results/xy_k6_medium_0.csv
+```
+
+Known faults: `hubo_bfdcqo.py` crashes writing its final "hard budget SA" row (CSV field mismatch)
+after the p = 1..4 rows are saved; `cmp_small_0.log` was not kept (its CSV was).
+`scripts/ch4_bfdcqo_bench.py` was updated today for the toolkit rename `run_bf_null` ->
+`run_bf_tilted`.

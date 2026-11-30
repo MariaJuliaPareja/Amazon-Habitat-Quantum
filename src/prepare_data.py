@@ -307,7 +307,8 @@ def main():
                  budget=float(meta["budget"]), cells=np.array(free),
                  beta=args.beta, gamma=args.gamma)
 
-    (out / "summary.md").write_text(summarise(df, graph, issues, meta, used_D, name))
+    (out / "summary.md").write_text(summarise(df, graph, issues, meta, used_D, name),
+                                    encoding="utf-8")
     plot_map(df, out / "map.png", f"Instance '{name}': {len(graph['free_cells'])} free cells")
     print(f"Done -> {out}  ({len(issues)} validation issues, meta.json: {'yes' if meta else 'NO'})")
 
