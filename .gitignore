@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Large raw data (download from the challenge folder, do not commit)
+data/raw/
+*.tif
+
+# Outputs
+results/*.npy
+results/*.pkl
+
+# OS
+.DS_Store

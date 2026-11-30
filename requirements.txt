@@ -1,0 +1,7 @@
+numpy
+pandas
+matplotlib
+networkx
+scipy
+dwave-ocean-sdk
+ket-lang
