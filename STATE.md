@@ -16,7 +16,7 @@ The organisers' data used for this update (official `meta.json` for small and me
 | Fog-of-War explorer (PFS discover, swap cells, budget cap, fill) | done, exact chunk solver | `src/fog_of_war_demo.py` |
 | BF-DCQO in Ket, chunk hook | done | `src/bf_dcqo.py` |
 | BF-DCQO vs brute force on `large` chunks | script exists; README claim 5/6 warm, 6/6 cold [unverified, not re-run here] | `tests/test_bf_dcqo.py` |
-| Full Fog-of-War with BF-DCQO on `large` | H = -1.768 vs -1.874 exact chunks [unverified, from README] | `figures/fog_of_war_large_bfdcqo.gif` |
+| Full Fog-of-War with BF-DCQO on `large` | done, 5 runs, with null model, exact chunks and global SA [measured] | section 3b, `results/large_benchmark.csv` |
 | Quantum-method comparison on small (3 seeds) and medium (seed 0), per-shot metrics | done [measured] | `results/cmp_*.csv`, `scripts/quantum_compare.py` |
 | HUBO (higher-power budget penalty) check | done [measured] | `results/hubo_small.csv`, `scripts/hubo_*.py` |
 | Greedy, SA (dwave-samplers), D-Wave QPU, D-Wave hybrid CQM | not started (`src/greedy.py` etc. named in README, do not exist) | |
@@ -99,6 +99,33 @@ the encoding, small 82/58/46/44 for p = 1/2/3/4; BF-DCQO P_opt on small 0.105 / 
 still a QUBO. The project's unbalanced penalty (`src/bf_dcqo.py`) is also a relaxation of this kind,
 so the same gap can occur [inferred, not measured].
 
+## 3b. Large instance (200 cells) [measured, `scripts/large_benchmark.py`, laptop]
+
+Fog-of-War loop (chunks of 20 cells: 12 new + 8 re-opened, budget cap 50 % then a fill pass,
+beta = gamma = 0.05) with four chunk solvers, plus simulated annealing on the whole map. Same
+objective H for all (lower is better). The **null model** is the BF-DCQO loop with the circuit
+removed: same warm start, same bias-field updates, same 6 x 4000 samples per chunk, but bits are
+drawn independently from the circuit's start state.
+
+| solver | runs | H mean +- sd | best | worst | runs reaching -1.8738 or better | seconds per run |
+|---|---|---|---|---|---|---|
+| SA on the whole map (budget enforced, flip + swap moves) | 5 | -1.860 +- 0.047 | **-1.8881** | -1.7774 | 4 | 3 |
+| Fog of War + exact chunks (deterministic) | 1 | -1.8738 | -1.8738 | -1.8738 | 1 | 26 |
+| Fog of War + null model (no circuit) | 5 | -1.830 +- 0.044 | -1.8738 | -1.7729 | 2 | 4 |
+| Fog of War + BF-DCQO (Ket simulator) | 5 | -1.819 +- 0.052 | -1.8738 | -1.7729 | 2 | 448 |
+
+Reading:
+- BF-DCQO and the null model are statistically the same (difference of means 0.011, sd about
+  0.05 with 5 runs each), and they land on the same plans (-1.8738, -1.8008, -1.7729 occur in
+  both). The circuit adds no measurable quality here and costs about 100 x the time in simulation.
+- The quality comes from the loop: warm start, chunk choice and the bias-field update.
+- Chunking costs a little: SA on the whole map finds -1.8881 (2 of 5 runs), better than the best
+  any chunked run reached (-1.8738).
+- All plans spend 99.1-100 % of B with 18-19 cells; forest ends at about 61 % of its target in
+  every run (the budget cannot cover it, by the organisers' design).
+- Worse runs differ in connectivity: they leave 1-2 blocks that touch no reserve.
+- BF-DCQO runs 1-4 are being repeated on the OLP (`~/ahq/results/`), to be merged when they finish.
+
 ## 4. Two BF-DCQO implementations exist
 
 Kevin's `qhack` toolkit (`qhack/bfdcqo.py`, Ket and QLM backends, tested and reviewed; the toolkit
@@ -113,7 +140,8 @@ repository is private for now) and this repo (`src/bf_dcqo.py`) differ. All from
 | budget | any QUBO given to it | built in: unbalanced penalty, l1 = 0.9, l2 = 0.1 of objective scale |
 | defaults | 10 iterations x 1000 shots | 4 iterations x 4000 shots |
 | backends | Ket, QLM (LNCC LinAlg) | Ket |
-| CD evolution | explicit Pauli rotations | Ket `evolve` of the summed CD operator (exact or Trotterised: [unverified]) |
+| CD evolution | explicit Pauli rotations | Ket `evolve` of the summed CD operator: one rotation per Pauli term, i.e. first-order Trotter (read from Ket 0.10.4 source) |
+| seed | numpy sampling from the state, reproducible | `seed` is accepted but Ket's `sample` uses its own unseeded generator: runs are not reproducible |
 
 The benchmark numbers in section 3 come from the toolkit version, not this one.
 
