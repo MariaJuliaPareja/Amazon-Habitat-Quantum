@@ -1,0 +1,4 @@
+tier,seed,solver,p_opt,p_near,p_feas,circuit_evals,cnot_per_circuit
+medium,0,"XY-QAOA p=2, no penalty k=6",0.0,0.0,1e-05,120,920
+medium,0,"XY-QAOA p=2, penalty k=6",0.0,0.0,2e-05,120,920
+medium,0,uniform random at k=6,2.5799793601651186e-05,2.5799793601651186e-05,0.00025799793601651185,0,0

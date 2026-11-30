@@ -1,6 +1,6 @@
 # Amazon Habitat Quantum: Choosing Where to Protect Amazon Habitats
 
-> 🚧 **Work in progress** — Rio Quantum Hack 2026, Challenge 4. No results yet.
+> 🚧 **Work in progress** — Rio Quantum Hack 2026, Challenge 4. Current state and first results: [`STATE.md`](STATE.md).
 
 Benchmark of a trivial greedy baseline and four optimization approaches, one classical and three quantum, for selecting which cells of an Amazon landscape (around Boa Vista, Roraima) to protect under a fixed budget. The objectives are habitat-target coverage and connectivity to existing protected areas. Our main proposal explores the map chunk by chunk ("fog of war") and solves each chunk with bias-field digitized counterdiabatic quantum optimization (BF-DCQO) on the Ket platform.
 
@@ -138,8 +138,9 @@ Objective value, approximation ratio, % of feasible samples, probability of samp
 
 - [x] Data validation and preprocessing (`small`, `medium`, `large`)
 - [x] Official `meta.json` for `large`
-- [ ] `meta.json` for `small` and `medium`
-- [ ] Brute-force reference on `small` and `medium`
+- [x] `meta.json` for `small` and `medium` (official files, see `STATE.md`)
+- [x] Brute-force reference on `small` and `medium` (`STATE.md` section 3)
+- [x] Per-shot comparison of quantum methods vs classical SA on `small` and `medium` (`results/`, `STATE.md`)
 - [ ] Greedy baseline
 - [ ] Simulated annealing baseline
 - [ ] D-Wave pure QPU runs
