@@ -126,6 +126,25 @@ Reading:
 - Worse runs differ in connectivity: they leave 1-2 blocks that touch no reserve.
 - BF-DCQO runs 1-4 are being repeated on the OLP (`~/ahq/results/`), to be merged when they finish.
 
+## 3c. Ket vs QLM vs Qiskit (running on the OLP, started 2026-11-30)
+
+LNCC could not be used: SSH to `qlm.lncc.br` refuses both keys (laptop's, and the OLP's routed
+through the laptop VPN), password login is not something an assistant may do, and the CBPF
+JupyterHub (`jupyterhub.inct-cern.cbpf.br`) has no Qaptiva (`import qat` fails). So the LNCC
+software stack runs as **Eviden's myQLM** (same `qat` API, CLinalg simulator) on the OLP. Results
+are labelled QLM (myQLM, OLP), never LNCC.
+
+Design: all three backends simulate the same circuit (`qhack.bfdcqo.trotter_terms`) inside the same
+loop (`qhack.bfdcqo.bf_loop`); only the state-vector simulator differs. Checks before launch
+[measured, OLP]: 107 toolkit BF-DCQO/QLM tests pass; fidelity Ket vs QLM vs Qiskit = 1.0000000000
+at 12 qubits; one 20-cell `large` chunk gives the same plan on all three (20 s Qiskit, 44 s Ket,
+93 s QLM, 2 threads each).
+
+Jobs (`scripts/olp_run_all.sh`, unattended; it commits and pushes its results to this branch):
+timing (n = 12, 16, 20, 22) -> small/medium solve (3 seeds, + SA) in parallel with large Fog of
+War (toolkit BF-DCQO chunks, one run per backend), then a second large run per backend. Results:
+`results/olp_*.csv`, `results/OLP_SUMMARY.md`.
+
 ## 4. Two BF-DCQO implementations exist
 
 Kevin's `qhack` toolkit (`qhack/bfdcqo.py`, Ket and QLM backends, tested and reviewed; the toolkit
