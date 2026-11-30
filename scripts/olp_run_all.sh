@@ -32,9 +32,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && log "committed: $1"
 }
 
 log "start"
-( $PY -I -u scripts/olp_backends.py timing conserv data > results/olp_timing.log 2>&1
+( $PY -I -u scripts/olp_backends.py timing . data > results/olp_timing.log 2>&1
   log "timing done (exit $?)"
-  $PY -I -u scripts/olp_backends.py solve conserv data 0 1 2 > results/olp_solve.log 2>&1
+  $PY -I -u scripts/olp_backends.py solve . data 0 1 2 > results/olp_solve.log 2>&1
   log "solve done (exit $?)" ) &
 P1=$!
 ( for be in qiskit ket qlm; do
