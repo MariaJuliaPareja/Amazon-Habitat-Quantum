@@ -1,0 +1,16 @@
+chunk 0: lagrange = 2.658629189357599
+{'tier': 'large', 'chunk_row': 0, 'seed': 0, 'solver': 'Ket SA [lagrange, tuned, 100 sweeps]', 'encoding': 'lagrange', 'A_or_mu': '2.66', 'qubits': 20, 'steps': 2000, 'T0': '0.94', 'runs': 56, 'p_opt': '0', 'p_near': '0', 'p_feas': '1', 'sec_per_run': '8.11', 'wall_seconds': '36.7'}
+chunk 1: lagrange = 0.32210027969440347
+{'tier': 'large', 'chunk_row': 1, 'seed': 0, 'solver': 'Ket SA [lagrange, tuned, 100 sweeps]', 'encoding': 'lagrange', 'A_or_mu': '0.322', 'qubits': 20, 'steps': 2000, 'T0': '0.865', 'runs': 56, 'p_opt': '0.0179', 'p_near': '0.911', 'p_feas': '0.964', 'sec_per_run': '8.14', 'wall_seconds': '36.6'}
+chunk 2: lagrange = 2.1537364999716986
+{'tier': 'large', 'chunk_row': 2, 'seed': 0, 'solver': 'Ket SA [lagrange, tuned, 100 sweeps]', 'encoding': 'lagrange', 'A_or_mu': '2.15', 'qubits': 20, 'steps': 2000, 'T0': '0.31', 'runs': 56, 'p_opt': '0', 'p_near': '0', 'p_feas': '1', 'sec_per_run': '9.12', 'wall_seconds': '40.6'}
+chunk 3: lagrange = 1.8217494928950726
+{'tier': 'large', 'chunk_row': 3, 'seed': 0, 'solver': 'Ket SA [lagrange, tuned, 100 sweeps]', 'encoding': 'lagrange', 'A_or_mu': '1.82', 'qubits': 20, 'steps': 2000, 'T0': '0.245', 'runs': 56, 'p_opt': '0', 'p_near': '0', 'p_feas': '0.982', 'sec_per_run': '8.5', 'wall_seconds': '38.1'}
+chunk 4: lagrange = 1.418766854172305
+{'tier': 'large', 'chunk_row': 4, 'seed': 0, 'solver': 'Ket SA [lagrange, tuned, 100 sweeps]', 'encoding': 'lagrange', 'A_or_mu': '1.42', 'qubits': 20, 'steps': 2000, 'T0': '0.267', 'runs': 56, 'p_opt': '0', 'p_near': '0', 'p_feas': '1', 'sec_per_run': '8.62', 'wall_seconds': '38.3'}
+chunk 5: lagrange = 1.5138467691156625
+{'tier': 'large', 'chunk_row': 5, 'seed': 0, 'solver': 'Ket SA [lagrange, tuned, 100 sweeps]', 'encoding': 'lagrange', 'A_or_mu': '1.51', 'qubits': 20, 'steps': 2000, 'T0': '0.92', 'runs': 56, 'p_opt': '0', 'p_near': '0', 'p_feas': '1', 'sec_per_run': '8.21', 'wall_seconds': '38.3'}
+chunk 7: lagrange = 1.5189253129106264
+{'tier': 'large', 'chunk_row': 7, 'seed': 0, 'solver': 'Ket SA [lagrange, tuned, 100 sweeps]', 'encoding': 'lagrange', 'A_or_mu': '1.52', 'qubits': 20, 'steps': 2000, 'T0': '0.249', 'runs': 56, 'p_opt': '0', 'p_near': '0', 'p_feas': '0.982', 'sec_per_run': '7.97', 'wall_seconds': '35.8'}
+chunk 8: lagrange = 1.359674410544587
+{'tier': 'large', 'chunk_row': 8, 'seed': 0, 'solver': 'Ket SA [lagrange, tuned, 100 sweeps]', 'encoding': 'lagrange', 'A_or_mu': '1.36', 'qubits': 20, 'steps': 2000, 'T0': '0.246', 'runs': 56, 'p_opt': '0', 'p_near': '0', 'p_feas': '1', 'sec_per_run': '8.06', 'wall_seconds': '36.4'}
