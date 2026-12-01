@@ -21,6 +21,7 @@ The organisers' data used for this update (official `meta.json` for small and me
 | HUBO (higher-power budget penalty) check | done [measured] | `results/hubo_small.csv`, `scripts/hubo_*.py` |
 | Greedy, SA (dwave-samplers), D-Wave QPU, D-Wave hybrid CQM | not started (`src/greedy.py` etc. named in README, do not exist) | |
 | LNCC run | not started (needs LNCC access through VPN and JupyterHub) | |
+| Ket vs QLM (myQLM, not LNCC) vs Qiskit, small/medium/large | done on the OLP [measured] | section 3c, `results/OLP_SUMMARY.md` |
 
 ## 2. New material folded in today
 
@@ -126,7 +127,7 @@ Reading:
 - Worse runs differ in connectivity: they leave 1-2 blocks that touch no reserve.
 - BF-DCQO runs 1-4 are being repeated on the OLP (`~/ahq/results/`), to be merged when they finish.
 
-## 3c. Ket vs QLM vs Qiskit (running on the OLP, started 2026-11-30)
+## 3c. Ket vs QLM vs Qiskit (OLP, 2026-11-30 20:37 to 2026-12-01 00:20 UTC, finished)
 
 LNCC could not be used: SSH to `qlm.lncc.br` refuses both keys (laptop's, and the OLP's routed
 through the laptop VPN), password login is not something an assistant may do, and the CBPF
@@ -143,7 +144,26 @@ at 12 qubits; one 20-cell `large` chunk gives the same plan on all three (20 s Q
 Jobs (`scripts/olp_run_all.sh`, unattended; it commits and pushes its results to this branch):
 timing (n = 12, 16, 20, 22) -> small/medium solve (3 seeds, + SA) in parallel with large Fog of
 War (toolkit BF-DCQO chunks, one run per backend), then a second large run per backend. Results:
-`results/olp_*.csv`, `results/OLP_SUMMARY.md`.
+`results/olp_*.csv`, `results/OLP_SUMMARY.md`. All jobs finished. The runner's own push failed
+(the summary script could not parse `olp_solve.csv`, whose BF-DCQO rows carry one more column than
+its header; fixed in `scripts/olp_summary.py`), so the results were pushed from the laptop.
+
+Results [measured, OLP, 2 threads per job]:
+- Same circuit, three simulators: time per state at 12 / 16 / 20 / 22 qubits is Ket 0.17 / 0.48 /
+  9.3 / 39.2 s, QLM 0.84 / 5.6 / 18.9 / 73.8 s, Qiskit Aer 0.13 / 0.46 / 4.8 / 23.1 s. Lowest
+  fidelity vs Ket 0.9999997.
+- Small and medium (mean of 3 seeds, per shot): SA P(opt) 5.4e-2 / 7.9e-3; BF-DCQO 1.05e-3 on all
+  three backends (small), 3.9e-4 Ket and 3.2e-4 QLM and Qiskit (medium); medium P(within 1 %)
+  0.12, P(within budget) 0.36. QLM and Qiskit agree exactly; Ket differs on two medium seeds
+  (floating-point differences change the random draws). The best sample was the optimum every time.
+- Large, Fog of War with toolkit BF-DCQO chunks (6 x 4000 shots, cold start): run 0 H = -1.794
+  (Qiskit, 1295 s), -1.807 (Ket, 1435 s), -1.794 (QLM, 3794 s); run 1 H = -1.697 (Qiskit, 820 s),
+  -1.704 (Ket, 1632 s), -1.697 (QLM, 4344 s). All 18 cells, budget used 98.9-99.9 %.
+- Reading: the backend changes speed, not answers (QLM = Qiskit plan for plan; Ket differs only by
+  rounding). The toolkit BF-DCQO chunk solver (mean -1.749 over 6 runs) did worse than the project
+  BF-DCQO on the laptop (-1.819), its null model (-1.830) and global SA (-1.860), with only two
+  runs per backend and a large run-to-run spread. [measured; the cause is not isolated: it differs
+  from the project solver in schedule, warm start and bias update, see section 4]
 
 ## 4. Two BF-DCQO implementations exist
 
