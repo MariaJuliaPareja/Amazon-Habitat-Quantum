@@ -23,13 +23,15 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "src"))
+import config as C  # noqa: E402
 
-FRACS = (0.5, 0.75, 1.0, 1.25)
+FRACS = C.SWEEP_BUDGET_FRACS
 
 
 def main():
     conserv, data = sys.argv[1:3]
-    sizes = [int(v) for v in sys.argv[3:]] or [12, 14, 16, 18, 20]
+    sizes = [int(v) for v in sys.argv[3:]] or list(C.SWEEP_SIZES)
     sys.argv = [sys.argv[0], conserv, data, "unused"]
     sys.path.insert(0, conserv)
     import ch4_bfdcqo_bench as b
@@ -59,8 +61,8 @@ def main():
             feas = X @ c <= B + 1e-9
             kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
             opt = float(e0[kstar])
-            near = feas & (e0 <= opt + 0.01 * abs(opt))
-            mus = np.geomspace(0.01, 100, 41)
+            near = feas & (e0 <= opt + C.NEAR_TOL * abs(opt))
+            mus = C.geomspace(C.MU_GRID_SMALL_MEDIUM)
             mu = next((float(m) for m in mus if feas[np.argmin(e0 + m * (X @ c) / B)]),
                       float(mus[-1]))
             gap = not any(int(np.argmin(e0 + m * (X @ c) / B)) == kstar for m in mus)
@@ -75,17 +77,19 @@ def main():
                 for j in range(i + 1, n):
                     if W2[i, j] != 0:
                         q.add_quadratic(i, j, float(W2[i, j]))
-            for seed in (0, 1, 2):
+            for seed in C.SEEDS:
                 t = time.perf_counter()
-                r = run_bf_dcqo(q, n_iter=10, shots=1000, seed=seed)
+                r = run_bf_dcqo(q, n_iter=C.BF_TOOLKIT["n_iter"], shots=C.BF_TOOLKIT["shots"],
+                                seed=seed)
                 p = np.mean([np.abs(bf_dcqo_state(q, hb)) ** 2 for hb in r.biases], axis=0)
                 append(out, dict(**base, solver="BF-DCQO", seed=seed, p_opt=float(p[kstar]),
                                  p_near=float(p[near].sum()), p_feas=float(p[feas].sum()),
                                  seconds=round(time.perf_counter() - t, 1)))
             # Ket SA (price, tuned, 100 sweeps)
             t = time.perf_counter()
-            res = run_many(KetIsing(a2, W2, c2), n, schedule(a2, W2, n, "tuned", 100, (a, W)),
-                           28, 14, 0)
+            sched = schedule(a2, W2, n, C.KET_SA["schedule"], C.KET_SA["sweeps"], (a, W))
+            res = run_many(KetIsing(a2, W2, c2), n, sched, C.SWEEP_KET_SA_RUNS,
+                           C.KET_SA["workers"], 0)
             keys = np.array([s for s, _, _ in res])
             append(out, dict(**base, solver="Ket SA", seed=0, p_opt=float(np.mean(keys == kstar)),
                              p_near=float(np.mean(near[keys])), p_feas=float(np.mean(feas[keys])),

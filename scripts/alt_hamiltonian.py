@@ -32,8 +32,11 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "src"))
+import config as C  # noqa: E402
 
-ALPHA, BETA, GAMMA = 1.0, 0.2, 0.15
+ALT = C.ALT_HAMILTONIAN
+ALPHA, BETA, GAMMA = ALT["alpha"], ALT["beta"], ALT["gamma"]
 
 
 class AltModel:
@@ -119,7 +122,7 @@ def all_x(n):
     return ((ks[:, None] >> (n - 1 - np.arange(n))) & 1).astype(np.int8)  # var 0 = MSB
 
 
-def calibrate(E0, P, feas, lam=3.0, safety=1.2, max_lam=1e15):
+def calibrate(E0, P, feas, lam=ALT["lambda_start"], safety=ALT["lambda_safety"], max_lam=1e15):
     """The corrected notebook's calibrate_budget."""
     f0, fp, i0, ip = E0[feas], P[feas], E0[~feas], P[~feas]
 
@@ -148,7 +151,7 @@ def out_row(path, row):
 
 def main():
     conserv, data, tier = sys.argv[1:4]
-    K_run = int(sys.argv[4]) if len(sys.argv) > 4 else 3
+    K_run = int(sys.argv[4]) if len(sys.argv) > 4 else ALT["k_slack"]
     df = pd.read_csv(f"{data}/amazon/{tier}/cells.csv")
     meta = json.loads(Path(f"{data}/amazon/{tier}/meta.json").read_text())
     struct = ROOT / "results/alt_ham_structure.csv"
@@ -178,7 +181,7 @@ def main():
     out_row(plans, dict(tier=tier, plan="alternative: constrained optimum of its E0",
                         **m0.describe(X[k_env])))
 
-    for K in (3, 5, 8):
+    for K in ALT["k_tested"]:
         m = AltModel(df, meta, K)
         P, _ = m.best_slack_penalty(X)
         lam = calibrate(E0, P, feas)
@@ -204,7 +207,7 @@ def main():
     lam = calibrate(E0, P, feas)
     Q, cq = m0.full_qubo(lam)
     nt = n + K_run
-    near = feas & (E0 - E0[k_env] <= 0.01 * abs(E0[k_env]))
+    near = feas & (E0 - E0[k_env] <= C.NEAR_TOL * abs(E0[k_env]))
     q = QUBO(nt)
     for i in range(nt):
         q.add_linear(i, float(Q[i, i]))
@@ -216,9 +219,9 @@ def main():
         return dict(p_opt=float(prob_x[k_env]), p_near=float(prob_x[near].sum()),
                     p_feas=float(prob_x[feas].sum()))
 
-    for seed in (0, 1, 2):
+    for seed in C.SEEDS:
         t = time.perf_counter()
-        r = run_bf_dcqo(q, n_iter=10, shots=1000, seed=seed)
+        r = run_bf_dcqo(q, n_iter=C.BF_TOOLKIT["n_iter"], shots=C.BF_TOOLKIT["shots"], seed=seed)
         p = np.mean([np.abs(bf_dcqo_state(q, hb)) ** 2 for hb in r.biases], axis=0)
         px = p.reshape(2**n, 2**K_run).sum(1)        # slack = last K bits (var 0 = MSB)
         out_row(shots, dict(tier=tier, K=K_run, qubits=nt, lam=round(lam, 3), seed=seed,
@@ -228,9 +231,10 @@ def main():
     W = 2 * np.triu(Q, 1)
     a = np.diag(Q).copy()
     W_env = 2 * np.triu(Qe, 1)
-    sched = schedule(a, W, nt, "tuned", 100, (np.diag(Qe).copy(), W_env))
+    sched = schedule(a, W, nt, C.KET_SA["schedule"], C.KET_SA["sweeps"],
+                     (np.diag(Qe).copy(), W_env))
     t = time.perf_counter()
-    res = run_many(KetIsing(a, W, cq), nt, sched, 56, 14, 0)
+    res = run_many(KetIsing(a, W, cq), nt, sched, C.KET_SA["runs"], C.KET_SA["workers"], 0)
     keys = np.array([s >> K_run for s, _, _ in res])
     px = np.bincount(keys, minlength=2**n) / len(keys)
     out_row(shots, dict(tier=tier, K=K_run, qubits=nt, lam=round(lam, 3), seed=0,

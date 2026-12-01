@@ -21,6 +21,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "src"))
 from conserv import Instance
 from qhack import bfdcqo as B
 from qhack.classical import simulated_annealing
@@ -28,9 +29,15 @@ from qhack.ket_backend import run_bf_dcqo, run_digitized_annealing
 from qhack.qubo import QUBO
 from qhack.qubo.model import bits_from_int
 
-BETA, GAMMA = 0.05, 0.05  # [assumed] connectivity weights (target term is ~1 per habitat)
+import config as C
+
+# This model is H/2 - (number of habitats)/2 (see src/config.py), so it uses half the weights.
+# BETA and GAMMA of the Hamiltonian are equal for small and medium (asserted below).
+assert C.HAMILTONIAN["small"] == C.HAMILTONIAN["medium"], "small/medium weights differ"
+assert not C.HAMILTONIAN["small"]["clip_area"], "this model does not clip a_ih"
+BETA, GAMMA = C.HAMILTONIAN["small"]["beta"] / 2, C.HAMILTONIAN["small"]["gamma"] / 2
 SEEDS = range(5)
-SHOTS, N_ITER = 1000, 10
+SHOTS, N_ITER = C.BF_TOOLKIT["shots"], C.BF_TOOLKIT["n_iter"]
 
 
 def model(inst, mu):
@@ -79,7 +86,7 @@ def main():
         e0 = energies(q0, X)
         opt = float(e0[feas].min())
         mu = None
-        for m in np.geomspace(0.01, 100, 41):
+        for m in C.geomspace(C.MU_GRID_SMALL_MEDIUM):
             if feas[np.argmin(energies(model(inst, m), X))]:
                 mu = float(m)
                 break
