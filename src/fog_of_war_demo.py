@@ -14,14 +14,17 @@ already holds); a final "fill" phase drops the cap to use any money left. This s
 
 Usage:
   python src/fog_of_war_demo.py data/amazon/large --out figures/fog_of_war_large.gif
+  python src/fog_of_war_demo.py data/amazon/large --export results/fow_exact_0.json
 """
 from __future__ import annotations
 
 import argparse
 import heapq
-import json
+import inspect
 import io
+import json
 import sys
+import time
 from pathlib import Path
 
 import matplotlib
@@ -48,6 +51,9 @@ MAX_ITERS = 60
 INK, MUTED = "#1F2328", "#5B6169"
 COL = dict(protected="#2E6B3A", selected="#7CC47F", visible="#F3EFE4",
            fog="#C3C7CD", chunk="#3E8EDE", edge="#1B5FA8", changed="#C0392B")
+# Certified optimum on the large instance (MILP). Overridden by results/classical_large.json.
+H_STAR = -1.888052
+ROOT = Path(__file__).resolve().parents[1]
 
 
 # ------------------------------------------------------------------ proxy meta
@@ -188,19 +194,319 @@ class FogOfWar:
         return out
 
 
+def hex_radius(df):
+    """Centre-to-vertex radius (km), from the same neighbour spacing render() uses."""
+    nn = []
+    for cid, nbrs in df["neighbors"].items():
+        for n in nbrs[:1]:
+            nn.append(float(np.hypot(*(df.loc[cid, ["x_km", "y_km"]].to_numpy(float)
+                                       - df.loc[n, ["x_km", "y_km"]].to_numpy(float)))))
+    if not nn:
+        return 3.6 / np.sqrt(3)
+    return float(np.median(nn) / np.sqrt(3))
+
+
+def _coverage_detail(fw, x=None):
+    x = fw.x if x is None else x
+    out = {}
+    for h in HABS:
+        t = fw.meta["targets"][h]
+        ha = float(t["already_protected_ha"] + fw.hab[h] @ x)
+        tgt = float(t["target_ha"])
+        out[h] = {"ha": round(ha, 4), "pct": round(ha / tgt, 6) if tgt else None}
+    return out
+
+
+def _chunk_cap(fw, chunk):
+    """Spending cap in force for this chunk: held + CAP * free money. None in the fill phase."""
+    if fw.cap is None:
+        return None
+    c = np.asarray(list(chunk), dtype=int)
+    held = float(fw.cost[c] @ fw.x[c])
+    free_money = float(fw.B - fw.cost @ fw.x)
+    return round(held + float(fw.cap) * free_money, 4)
+
+
+def _block_counts(fw, x=None):
+    """Connected components of selected cells. A block touches a reserve when any
+    of its cells is adjacent to an already-protected cell."""
+    x = fw.x if x is None else np.asarray(x)
+    selected = [int(fw.free[i]) for i in range(fw.n) if x[i]]
+    sel = set(selected)
+    protected = set(int(c) for c in fw.df.index[fw.df["status"] == "protected"])
+    adj = {c: [] for c in selected}
+    touches = set()
+    for c in selected:
+        for n in fw.df.at[c, "neighbors"]:
+            n = int(n)
+            if n in sel and n != c:
+                adj[c].append(n)
+            if n in protected:
+                touches.add(c)
+    seen, n_touch, n_iso, iso_cells = set(), 0, 0, []
+    for c in selected:
+        if c in seen:
+            continue
+        stack, comp = [c], []
+        seen.add(c)
+        while stack:
+            u = stack.pop()
+            comp.append(u)
+            for v in adj[u]:
+                if v not in seen:
+                    seen.add(v)
+                    stack.append(v)
+        if any(u in touches for u in comp):
+            n_touch += 1
+        else:
+            n_iso += 1
+            iso_cells.extend(comp)
+    return {
+        "n_selected": len(selected),
+        "blocks_touching_reserve": n_touch,
+        "isolated_blocks": n_iso,
+        "isolated_cells": sorted(iso_cells),
+    }
+
+
+def _delta_list(fw):
+    """Energy impact ΔH of flipping each free cell, in qubit order."""
+    d = fw._delta_obj(np.arange(fw.n))
+    return [round(float(v), 6) for v in d]
+
+
+def _first_existing(*rels):
+    for rel in rels:
+        for base in (Path.cwd(), ROOT):
+            p = base / rel
+            if p.is_file():
+                return p
+    return None
+
+
+def _nested_get(data, *keys):
+    """First present value under these keys, at the top or one named level down."""
+    if not isinstance(data, dict):
+        return None
+    for k in keys:
+        if k in data and data[k] is not None:
+            return data[k]
+    buckets = ("milp", "exact", "optimum", "certified", "reference",
+               "sa", "SA", "simulated_annealing", "global_sa")
+    for name in buckets:
+        inner = data.get(name)
+        if isinstance(inner, dict):
+            for k in keys:
+                if k in inner and inner[k] is not None:
+                    return inner[k]
+    return None
+
+
+def _as_cell_ids(value, free_ids):
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        ids = []
+        for k, v in value.items():
+            try:
+                cid = int(k)
+            except (TypeError, ValueError):
+                continue
+            if v in (1, True) or v == 1.0:
+                ids.append(cid)
+        return sorted(ids) or None
+    if not isinstance(value, list) or not value:
+        return None
+    if isinstance(value[0], dict):
+        ids = []
+        for item in value:
+            if "cell_id" in item:
+                ids.append(int(item["cell_id"]))
+            elif "id" in item:
+                ids.append(int(item["id"]))
+        return sorted(ids) or None
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+        return None
+    nums = [float(v) for v in value]
+    if free_ids and len(nums) == len(free_ids) and all(v in (0.0, 1.0) for v in nums):
+        return [int(free_ids[i]) for i, v in enumerate(nums) if v == 1.0]
+    return sorted(int(v) for v in nums)
+
+
+def _extract_sa(data):
+    sa = _nested_get(data, "sa_best", "SA_best", "sa_H", "global_sa", "simulated_annealing")
+    if isinstance(sa, dict):
+        sa = _nested_get(sa, "H", "best", "energy", "H_best", "objective")
+    if isinstance(sa, (int, float)) and not isinstance(sa, bool):
+        return float(sa)
+    return None
+
+
+def load_reference(free_ids=None):
+    """Certified optimum H*, global SA best, and the optimum plan's cell ids if a file has them."""
+    ref = {
+        "H_star": H_STAR,
+        "H_star_method": "MILP",
+        "H_star_file": "results/classical_large.json",
+        "sa_best": None,
+        "optimum_cells": None,
+    }
+    path = _first_existing("results/classical_large.json")
+    if path is not None:
+        data = json.loads(path.read_text())
+        h = _nested_get(data, "H_star", "H", "objective", "energy", "best_H")
+        if isinstance(h, (int, float)) and not isinstance(h, bool):
+            ref["H_star"] = float(h)
+        cells = _as_cell_ids(
+            _nested_get(data, "optimum_cells", "optimal_cells", "selected", "plan",
+                        "solution", "cell_ids", "cells"),
+            free_ids)
+        if cells:
+            ref["optimum_cells"] = cells
+        sa = _extract_sa(data)
+        if sa is not None:
+            ref["sa_best"] = sa
+    if ref["sa_best"] is None:
+        results = ROOT / "results"
+        if results.is_dir():
+            for p in sorted(results.glob("*.json")):
+                if p.name.startswith("fow_") or p.name == "classical_large.json":
+                    continue
+                try:
+                    sa = _extract_sa(json.loads(p.read_text()))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                if sa is not None:
+                    ref["sa_best"] = sa
+                    break
+    return ref
+
+
+class RunRecorder:
+    """Snapshots each chunk from the on_load / on_solved callbacks. Does not steer the search."""
+
+    def __init__(self, fw, solver):
+        self.fw = fw
+        self.solver = solver
+        self.prev_visible = {int(q) for q in fw.visible}
+        self.pending = None
+        self.t0 = None
+        self.steps = []
+        blocks = _block_counts(fw)
+        self.initial = {
+            "visible": sorted(int(fw.free[q]) for q in self.prev_visible),
+            "selected": sorted(int(fw.free[i]) for i in range(fw.n) if fw.x[i]),
+            "H": round(float(fw.energy()), 10),
+            "budget_spent": round(float(fw.cost @ fw.x), 4),
+            "coverage": _coverage_detail(fw),
+            "isolated_blocks": blocks["isolated_blocks"],
+            "blocks_touching_reserve": blocks["blocks_touching_reserve"],
+            "n_selected": blocks["n_selected"],
+            "isolated_cells": blocks["isolated_cells"],
+            "delta": _delta_list(fw),
+        }
+
+    def on_load(self, it, seed, chunk, tabu, phase):
+        fw = self.fw
+        now = {int(q) for q in fw.visible}
+        revealed = now - self.prev_visible
+        self.prev_visible = set(now)
+        chunk_q = [int(q) for q in chunk]
+        swap_q = [q for q in chunk_q if fw.x[q]]
+        self.pending = {
+            "step": int(it),
+            "phase": phase,
+            "seed": int(fw.free[int(seed)]),
+            "chunk": [int(fw.free[q]) for q in chunk_q],
+            "swap": [int(fw.free[q]) for q in swap_q],
+            "revealed": sorted(int(fw.free[q]) for q in revealed),
+            "visible": sorted(int(fw.free[q]) for q in now),
+            "tabu": sorted(int(fw.free[int(q)]) for q in tabu),
+            "chunk_cap": _chunk_cap(fw, chunk_q),
+        }
+
+    def mark_solve_start(self):
+        self.t0 = time.perf_counter()
+
+    def on_solved(self, it, chunk, changed, tabu, phase):
+        fw = self.fw
+        wall = time.perf_counter() - self.t0
+        changed = [int(q) for q in changed]
+        added = sorted(int(fw.free[q]) for q in changed if fw.x[q])
+        removed = sorted(int(fw.free[q]) for q in changed if not fw.x[q])
+        blocks = _block_counts(fw)
+        step = dict(self.pending)
+        step.update({
+            "selected": sorted(int(fw.free[i]) for i in range(fw.n) if fw.x[i]),
+            "added": added,
+            "removed": removed,
+            "H": round(float(fw.energy()), 10),
+            "budget_spent": round(float(fw.cost @ fw.x), 4),
+            "coverage": _coverage_detail(fw),
+            "isolated_blocks": blocks["isolated_blocks"],
+            "blocks_touching_reserve": blocks["blocks_touching_reserve"],
+            "n_selected": blocks["n_selected"],
+            "isolated_cells": blocks["isolated_cells"],
+            "solver": self.solver,
+            "wall_s": round(wall, 4),
+            "delta": _delta_list(fw),
+        })
+        self.steps.append(step)
+
+
+def build_payload(fw, rec, solver, seed, instance_name, reference):
+    df = fw.df
+    drawn_r = hex_radius(df) * 0.98
+    cells = []
+    for cid, row in df.iterrows():
+        cells.append({
+            "id": int(cid),
+            "x": round(float(row.x_km), 6),
+            "y": round(float(row.y_km), 6),
+            "cost": round(float(row.cost), 4),
+            "ha": {h: round(float(row[f"{h}_ha"]), 4) for h in HABS},
+            "status": str(row.status),
+            "neighbours": [int(n) for n in row.neighbors],
+        })
+    meta = fw.meta
+    min_cost = meta.get("min_cost_all_targets", meta.get("min_cost_lp"))
+    beta = inspect.signature(FogOfWar.__init__).parameters["beta"].default
+    gamma = inspect.signature(FogOfWar.__init__).parameters["gamma"].default
+    return {
+        "solver": solver,
+        "seed": int(seed),
+        "instance": {
+            "name": instance_name,
+            "hex_radius": round(float(drawn_r), 6),
+            "cells": cells,
+            "free_ids": [int(c) for c in fw.free],
+            "budget": round(float(fw.B), 4),
+            "targets": {
+                h: {"target_ha": round(float(t["target_ha"]), 4),
+                    "already_protected_ha": round(float(t.get("already_protected_ha", 0.0)), 4)}
+                for h, t in meta["targets"].items()
+            },
+            "min_cost_all_targets": None if min_cost is None else round(float(min_cost), 4),
+            "params": {
+                "chunk": CHUNK, "swap": int(fw.swap),
+                "cap": None if fw.cap is None else float(fw.cap),
+                "tabu": TABU, "patience": PATIENCE, "view": VIEW,
+                "beta": float(beta), "gamma": float(gamma),
+            },
+        },
+        "reference": reference,
+        "initial": rec.initial,
+        "steps": rec.steps,
+    }
+
+
 # ------------------------------------------------------------------ rendering
 def render(fw, ax_map, ax_hud, state, title, energies):
     df = fw.df
     ax_map.clear()
     ax_hud.clear()
     xy = df[["x_km", "y_km"]].to_numpy()
-    r = 3.6 / np.sqrt(3) * 1.0  # ~36 km2 hex; spacing ~7 km between centres
-    nn = []
-    for cid, nbrs in df["neighbors"].items():
-        for n in nbrs[:1]:
-            nn.append(np.hypot(*(df.loc[cid, ["x_km", "y_km"]].to_numpy(float)
-                                 - df.loc[n, ["x_km", "y_km"]].to_numpy(float))))
-    r = np.median(nn) / np.sqrt(3)
+    r = hex_radius(df)
 
     chunk = set(state.get("chunk", []))
     changed = set(state.get("changed", []))
@@ -323,11 +629,16 @@ def explore(fw, energies, on_load=None, on_solved=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("instance", type=Path)
-    ap.add_argument("--out", type=Path, default=Path("figures/fog_of_war_large.gif"))
-    ap.add_argument("--solver", choices=["exact", "bfdcqo"], default="exact",
-                    help="chunk solver: exact brute force, or BF-DCQO on Ket (src/bf_dcqo.py)")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="GIF path. Default figures/fog_of_war_large.gif when --export is omitted")
+    ap.add_argument("--export", type=Path, default=None,
+                    help="write one run JSON, e.g. results/fow_<solver>_<seed>.json")
+    ap.add_argument("--solver", choices=["exact", "bfdcqo", "null"], default="exact",
+                    help="chunk solver: exact brute force, BF-DCQO on Ket, or a null model")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
+    write_gif = args.out is not None or args.export is None
+    out_path = args.out if args.out is not None else Path("figures/fog_of_war_large.gif")
 
     df = load_cells(args.instance / "cells.csv")
     meta_path = args.instance / "meta.json"
@@ -338,57 +649,90 @@ def main():
         calls = iter(range(10 ** 6))
         fw.solve_chunk = lambda ch: solve_chunk_bfdcqo(fw, ch, n_iter=6,
                                                        seed=args.seed * 1000 + next(calls))
+    elif args.solver == "null":
+        # Null model: the explorer still reveals the map, but the chunk is not re-solved.
+        fw.solve_chunk = lambda ch, fw=fw: fw.x.copy()
     print(f"{'PROXY' if fw.is_proxy else 'official'} budget B = {fw.B:,.1f}; mu = {fw.mu:.3f}")
 
-    fig = plt.figure(figsize=(11, 8.2), dpi=90)
-    ax_map = fig.add_axes([0.01, 0.06, 0.66, 0.86])
-    ax_hud = fig.add_axes([0.71, 0.08, 0.26, 0.82])
-    fig.suptitle("Fog-of-War exploration — instance 'large' (200 free cells)",
-                 fontsize=14, fontweight="bold", color=INK, y=0.985)
-    src = ("Proxy budget/targets (challenge rule; meta.json pending)" if fw.is_proxy
-           else f"Official meta.json: budget B = {fw.B:,.1f}, targets = 30% of each habitat")
-    fig.text(0.01, 0.012, f"{src}. Chunks of {CHUNK} cells ({fw.swap} re-opened for swaps), "
-             f"budget cap {fw.cap:.0%} of free money, then a fill pass. "
-             + ("Chunks solved with BF-DCQO on Ket (simulator)." if args.solver == "bfdcqo"
-                else "Exact solve stands in for BF-DCQO."),
-             fontsize=8, color=MUTED)
-
+    rec = RunRecorder(fw, args.solver)
+    energies = [fw.energy()]
     frames, durations = [], []
 
-    def snap(ms):
-        buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=90)
-        buf.seek(0)
-        frames.append(Image.open(buf).convert("P", palette=Image.ADAPTIVE, colors=128))
-        durations.append(ms)
+    if write_gif:
+        fig = plt.figure(figsize=(11, 8.2), dpi=90)
+        ax_map = fig.add_axes([0.01, 0.06, 0.66, 0.86])
+        ax_hud = fig.add_axes([0.71, 0.08, 0.26, 0.82])
+        fig.suptitle("Fog-of-War exploration — instance 'large' (200 free cells)",
+                     fontsize=14, fontweight="bold", color=INK, y=0.985)
+        src = ("Proxy budget/targets (challenge rule; meta.json pending)" if fw.is_proxy
+               else f"Official meta.json: budget B = {fw.B:,.1f}, targets = 30% of each habitat")
+        if args.solver == "bfdcqo":
+            how = "Chunks solved with BF-DCQO on Ket (simulator)."
+        elif args.solver == "null":
+            how = "Null model: each chunk is left unchanged."
+        else:
+            how = "Exact chunk solve (classical brute force), not quantum."
+        fig.text(0.01, 0.012, f"{src}. Chunks of {CHUNK} cells ({fw.swap} re-opened for swaps), "
+                 f"budget cap {fw.cap:.0%} of free money, then a fill pass. {how}",
+                 fontsize=8, color=MUTED)
 
-    energies = [fw.energy()]
-    render(fw, ax_map, ax_hud, {}, "Start: only the area around reserves is visible", energies)
-    snap(1800)
+        def snap(ms):
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png", dpi=90)
+            buf.seek(0)
+            frames.append(Image.open(buf).convert("P", palette=Image.ADAPTIVE, colors=128))
+            durations.append(ms)
+
+        render(fw, ax_map, ax_hud, {}, "Start: only the area around reserves is visible", energies)
+        snap(1800)
+    else:
+        fig = ax_map = ax_hud = None
+
+        def snap(ms):
+            return None
 
     def on_load(it, seed, chunk, tabu, phase):
-        render(fw, ax_map, ax_hud, {"phase": "load", "chunk": chunk, "seed": seed, "tabu": tabu},
-               f"Chunk {it} ({phase}): discover → load {len(chunk)} cells", energies)
-        snap(650)
+        rec.on_load(it, seed, chunk, tabu, phase)
+        if write_gif:
+            render(fw, ax_map, ax_hud, {"phase": "load", "chunk": chunk, "seed": seed, "tabu": tabu},
+                   f"Chunk {it} ({phase}): discover → load {len(chunk)} cells", energies)
+            snap(650)
+        rec.mark_solve_start()
 
     def on_solved(it, chunk, changed, tabu, phase):
-        render(fw, ax_map, ax_hud, {"phase": "solved", "chunk": chunk, "changed": changed,
-                                    "tabu": tabu},
-               f"Chunk {it} ({phase}): solved → {len(changed)} decisions changed", energies)
-        snap(850)
+        rec.on_solved(it, chunk, changed, tabu, phase)
+        if write_gif:
+            render(fw, ax_map, ax_hud, {"phase": "solved", "chunk": chunk, "changed": changed,
+                                        "tabu": tabu},
+                   f"Chunk {it} ({phase}): solved → {len(changed)} decisions changed", energies)
+            snap(850)
 
     explore(fw, energies, on_load, on_solved)
-    render(fw, ax_map, ax_hud, {}, "Final plan", energies)
-    snap(3500)
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    frames[0].save(args.out, save_all=True, append_images=frames[1:], duration=durations,
-                   loop=0, optimize=True)
+    if write_gif:
+        render(fw, ax_map, ax_hud, {}, "Final plan", energies)
+        snap(3500)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        frames[0].save(out_path, save_all=True, append_images=frames[1:], duration=durations,
+                       loop=0, optimize=True)
+        print(f"{len(energies) - 1} chunks, {len(frames)} frames -> {out_path}")
+
     spent = fw.cost @ fw.x
-    print(f"{len(energies) - 1} chunks, {len(frames)} frames -> {args.out}")
     print(f"final H = {energies[-1]:.4f}; budget used {spent / fw.B:.1%}; "
-          f"protected by us: {fw.x.sum()} cells; visible {len(fw.visible)}/{fw.n}")
+          f"protected by us: {int(fw.x.sum())} cells; visible {len(fw.visible)}/{fw.n}")
     print({h: f"{v:.0%}" for h, v in fw.coverage().items()})
+
+    if args.export:
+        reference = load_reference(fw.free)
+        payload = build_payload(fw, rec, args.solver, args.seed, args.instance.name, reference)
+        args.export.parent.mkdir(parents=True, exist_ok=True)
+        args.export.write_text(json.dumps(payload, indent=2))
+        last = rec.steps[-1]
+        gap = (last["H"] - reference["H_star"]) / abs(reference["H_star"]) * 100
+        print(f"exported {len(rec.steps)} steps -> {args.export}")
+        print(f"export final H = {last['H']:.4f}; gap to optimum {gap:.2f}%; "
+              f"budget {last['budget_spent'] / fw.B:.1%}")
+        print({h: f"{last['coverage'][h]['pct']:.1%}" for h in HABS})
 
 
 if __name__ == "__main__":

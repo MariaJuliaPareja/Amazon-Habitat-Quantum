@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fog of war — habitat selection</title>
+<style>
+  :root {
+    --ink: #1F2328;
+    --muted: #5B6169;
+    --paper: #F4F1EA;
+    --card: #FFFcf8;
+    --line: #E3DED4;
+    --map: #EFECE4;
+    --blue: #1B5FA8;
+    --amber: #E69F00;
+    --minus: #D55E00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  button, input { font: inherit; color: inherit; }
+  button {
+    background: white;
+    border: 1px solid #C9C3B8;
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    min-height: 36px;
+  }
+  button:hover { border-color: var(--ink); }
+  button.primary { background: var(--ink); color: white; border-color: var(--ink); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button[aria-pressed="true"] { background: var(--ink); color: white; border-color: var(--ink); }
+  #app { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+  #top {
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 16px 8px;
+    display: grid;
+    grid-template-columns: minmax(220px, 320px) 1fr;
+    gap: 6px 18px;
+    align-items: center;
+  }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; }
+  #brand p, #honesty, #hint, #err { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  #honesty { grid-column: 1 / -1; color: var(--ink); font-size: 14px; }
+  #loader { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  #err { color: var(--minus); }
+  #table-wrap { grid-column: 1 / -1; overflow: auto; max-height: 132px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th {
+    text-align: right; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--muted); font-weight: 650; padding: 2px 8px 4px;
+  }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  td { padding: 5px 8px; border-top: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+  tr[data-i] { cursor: pointer; }
+  tr.active td { background: #E7F0F8; }
+  tr.active td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+  #main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
+  #stage { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  #maphead {
+    display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+    padding: 8px 14px 4px;
+  }
+  #frame-label { font-size: 20px; font-weight: 700; }
+  #frame-sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .pill {
+    background: white; border: 1px solid var(--line); border-radius: 10px;
+    padding: 6px 10px; max-width: 340px; text-align: right;
+  }
+  .pill strong { display: block; font-size: 16px; }
+  .pill span { display: block; color: var(--muted); font-size: 13px; }
+  #mapwrap { position: relative; min-height: 280px; margin: 0 10px; overflow: hidden; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--map); border-radius: 12px; }
+  #empty {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; color: var(--muted); font-size: 18px; pointer-events: none;
+  }
+  #empty[hidden] { display: none; }
+  #tip {
+    position: absolute; z-index: 3; pointer-events: none; max-width: 260px;
+    background: white; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; font-size: 13px; line-height: 1.35;
+    box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+  }
+  #tip b { font-size: 14px; }
+  #legend {
+    display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center;
+    padding: 6px 14px 2px; font-size: 13px;
+  }
+  .chip { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 16px; height: 16px; border-radius: 4px; display: inline-block; box-sizing: border-box; }
+  .sw.prot { background: radial-gradient(circle, #D7EFE0 1.5px, #1E4D32 1.6px) 0 0 / 6px 6px; }
+  .sw.sel { background: #7CC47F; box-shadow: inset 0 0 0 2px #1E4D32; }
+  .sw.vis { background: #F4F0E6; box-shadow: inset 0 0 0 1px #D9D3C7; }
+  .sw.fog { background: repeating-linear-gradient(45deg, #C5C8CE 0 3px, #7E868F 3px 4px); }
+  .sw.chunk { background: transparent; box-shadow: inset 0 0 0 2px var(--blue); }
+  .sw.swap { background: transparent; border: 2px dashed var(--amber); }
+  .sw.tabu { background: repeating-linear-gradient(-45deg, transparent 0 3px, #1F2328 3px 4px); }
+  .sw.plus, .sw.minus { color: white; font-weight: 700; font-size: 12px; text-align: center; line-height: 16px; }
+  .sw.plus { background: #0072B2; }
+  .sw.minus { background: var(--minus); }
+  .sw.star { background: #F2C14E; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 100%, 50% 75%, 21% 100%, 32% 57%, 2% 35%, 39% 35%); border-radius: 0; }
+  .sw.iso { background: transparent; border: 2px dashed var(--minus); }
+  .sw.ours { background: var(--amber); clip-path: polygon(50% 0, 100% 100%, 0 100%); border-radius: 0; }
+  .sw.opt { background: var(--blue); transform: rotate(45deg); border-radius: 2px; }
+  #legend label { display: inline-flex; gap: 6px; align-items: center; font-weight: 650; }
+  #timeline {
+    position: sticky; bottom: 0; z-index: 4;
+    padding: 4px 14px 10px; background: var(--paper);
+    box-shadow: 0 -8px 16px rgba(244, 241, 234, 0.95);
+  }
+  #transport { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #counter { font-variant-numeric: tabular-nums; min-width: 11em; }
+  #speeds { display: inline-flex; gap: 4px; }
+  #gifmsg { color: var(--muted); font-size: 13px; }
+  #scrubwrap { position: relative; height: 34px; margin-top: 6px; }
+  #bands {
+    position: absolute; left: 0; right: 0; top: 8px; height: 18px; display: flex;
+    border-radius: 6px; overflow: hidden; border: 1px solid #D5D0C6;
+  }
+  #bands span {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--ink); overflow: hidden;
+  }
+  #bands .start, #bands .final { background: #D9D4CA; }
+  #bands .explore { background: #9EC3DE; }
+  #bands .fill { background: #F0D48A; }
+  #scrub {
+    position: relative; width: 100%; height: 34px; margin: 0; background: transparent;
+    -webkit-appearance: none; appearance: none;
+  }
+  #scrub::-webkit-slider-runnable-track { height: 18px; background: transparent; }
+  #scrub::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 26px; margin-top: -4px;
+    background: var(--ink); border: 2px solid white; border-radius: 4px;
+  }
+  #scrub::-moz-range-track { height: 18px; background: transparent; border: none; }
+  #scrub::-moz-range-thumb {
+    width: 14px; height: 26px; background: var(--ink); border: 2px solid white; border-radius: 4px;
+  }
+  #metrics {
+    background: var(--card); border-left: 1px solid var(--line); overflow: auto;
+    padding: 12px 14px 20px;
+  }
+  .sec { margin: 0 0 14px; }
+  .sec h2 {
+    margin: 0 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  }
+  .bignum { font-size: 42px; font-weight: 720; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .gapline { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .fine { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; font-weight: 700;
+    border-radius: 999px; padding: 3px 8px; font-size: 14px;
+  }
+  .badge.ok { background: #E5F2E9; color: #1E4D32; }
+  .badge.bad { background: #F8E6DC; color: #8A3B12; }
+  .budget-top, .hab-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .track { position: relative; height: 16px; background: #E7E2D8; border-radius: 4px; margin: 4px 0 8px; }
+  .seg { position: absolute; top: 0; bottom: 0; }
+  .seg.spent { background: #5C6B73; border-radius: 4px 0 0 4px; }
+  .capmark {
+    position: absolute; top: -4px; bottom: -4px; width: 0;
+    border-left: 2px solid var(--amber);
+  }
+  .capmark::after {
+    content: "cap"; position: absolute; top: -14px; left: 3px; font-size: 10px; color: #8A5A00; font-weight: 700;
+  }
+  .hundred { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 2px solid var(--ink); }
+  .hab { margin-bottom: 6px; }
+  .hab .name { font-weight: 700; }
+  .seg.over {
+    background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(31,35,40,.45) 3px 4px);
+  }
+  #why {
+    background: var(--paper); border-radius: 10px; padding: 8px 10px; font-size: 14px; line-height: 1.35;
+  }
+  #why p { margin: 0 0 6px; }
+  #why ul { margin: 0; padding-left: 18px; }
+  svg.chart { width: 100%; height: auto; display: block; }
+  body.drag #mapwrap, body.drag #bench { outline: 3px dashed var(--blue); outline-offset: -6px; }
+  #tabs { display: flex; gap: 6px; margin-top: 8px; }
+  #main[hidden], #bench[hidden] { display: none; }
+  #bench { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 36px; }
+  #claim {
+    font-size: 16px; line-height: 1.4; background: #E7F0F8; border-radius: 10px;
+    padding: 10px 12px; margin: 0 0 14px;
+  }
+  #src-line { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .bcard {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px 16px; margin: 0 0 16px;
+  }
+  .bcard h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.02em; }
+  .bmiss { color: var(--muted); font-size: 18px; margin: 10px 0 0; }
+  .bcaption { color: var(--ink); font-size: 15px; line-height: 1.4; margin: 8px 0 0; max-width: 78em; }
+  .bnote { color: var(--muted); font-size: 14px; line-height: 1.4; margin: 6px 0 0; }
+  .bchart { width: 100%; height: auto; display: block; }
+  #bench-run { min-height: 36px; margin-left: 6px; }
+  @media (max-width: 1100px) {
+    #main { grid-template-columns: 1fr; grid-template-rows: minmax(480px, 58vh) auto; }
+    #metrics { border-left: 0; border-top: 1px solid var(--line); max-height: none; }
+    #top { grid-template-columns: 1fr; }
+    #loader { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div id="brand">
+      <h1>Fog of war</h1>
+      <p id="brand-sub">Habitat selection, one chunk at a time.</p>
+      <div id="tabs" role="tablist">
+        <button id="tab-walk" type="button" role="tab" aria-pressed="true">Step through</button>
+        <button id="tab-bench" type="button" role="tab" aria-pressed="false">Benchmark</button>
+      </div>
+    </div>
+    <div id="loader">
+      <button id="pick" class="primary" type="button">Load files</button>
+      <input id="file" type="file" accept=".json,.csv,.md,application/json,text/csv,text/markdown" multiple hidden>
+      <button id="clear" type="button" hidden>Clear</button>
+      <span id="hint">or drop files anywhere</span>
+      <span id="err"></span>
+    </div>
+    <div id="table-wrap"></div>
+    <p id="honesty" hidden>Budget is a hard constraint and stays satisfied. Habitat targets are soft goals: this budget cannot meet all four. Gap is versus the certified optimum, not versus simulated annealing.</p>
+  </header>
+  <div id="main">
+    <div id="stage">
+      <div id="maphead">
+        <div>
+          <div id="frame-label">No run loaded</div>
+          <div id="frame-sub">Load one or more exports (exact, BF-DCQO, or null).</div>
+        </div>
+        <div class="pill" id="solver-pill" hidden></div>
+      </div>
+      <div id="mapwrap">
+        <svg id="map" role="img" aria-label="Hex map"></svg>
+        <div id="tip" hidden></div>
+        <div id="empty">Drop a fog-of-war JSON here.<br>python src/fog_of_war_demo.py data/amazon/large --export results/fow_exact_0.json</div>
+      </div>
+      <div id="legend"></div>
+      <div id="timeline">
+        <div id="transport">
+          <button id="back" type="button" title="Step back (Left)">←</button>
+          <button id="play" class="primary" type="button" title="Play or pause (Space)">Play</button>
+          <button id="fwd" type="button" title="Step forward (Right)">→</button>
+          <span id="counter"></span>
+          <span id="speeds" role="group" aria-label="Playback speed"></span>
+          <button id="png" type="button">PNG</button>
+          <button id="gif" type="button">GIF</button>
+          <span id="gifmsg"></span>
+        </div>
+        <div id="scrubwrap">
+          <div id="bands"></div>
+          <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Frame">
+        </div>
+      </div>
+    </div>
+    <aside id="metrics"></aside>
+  </div>
+  <div id="bench" hidden></div>
+</div>
+<script>
+const HABS = [
+  {id: "forest", label: "Forest", color: "#0072B2", dark: "#00446A"},
+  {id: "flooded_forest", label: "Flooded forest", color: "#56B4E9", dark: "#1A6F99"},
+  {id: "wetland", label: "Wetland", color: "#009E73", dark: "#00664B"},
+  {id: "grassland", label: "Grassland", color: "#E69F00", dark: "#8A5F00"},
+];
+const SVGNS = "http://www.w3.org/2000/svg";
+const num1 = new Intl.NumberFormat("en-GB", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+function emptySources() {
+  return {classical: null, classicalName: "", benchmark: [], cmp: [], chunks: null, chunksName: "", md: null, mdName: ""};
+}
+const state = {
+  runs: [], active: 0, compare: false, isolated: false, speed: 1, playing: false, timer: null,
+  tab: "walk", sources: emptySources(),
+};
+
+const $ = (id) => document.getElementById(id);
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+function money(x) { return num1.format(x); }
+function fmtH(h, digits) {
+  const s = Math.abs(h).toFixed(digits == null ? 4 : digits);
+  return (h < 0 ? "−" : "") + s;
+}
+function fmtDelta(d) {
+  const s = Math.abs(d).toFixed(4);
+  return (d < 0 ? "−" : d > 0 ? "+" : "") + s;
+}
+function solverKey(s) { return s == null ? "null" : String(s); }
+function solverLabel(s) {
+  const k = solverKey(s);
+  if (k === "exact") return "exact";
+  if (k === "bfdcqo") return "BF-DCQO";
+  if (k === "null") return "null model";
+  return k;
+}
+function solverNote(s) {
+  const k = solverKey(s);
+  if (k === "exact") return "exact chunk solve (classical brute force), not quantum";
+  if (k === "bfdcqo") return "BF-DCQO chunk solve";
+  if (k === "null") return "null model: each chunk is left unchanged";
+  return "";
+}
+function frameMs(f) {
+  if (f.kind === "start") return 1800;
+  if (f.kind === "final") return 3500;
+  if (f.kind === "load") return 650;
+  return 850;
+}
+
+function validate(data) {
+  if (!data || !data.instance || !Array.isArray(data.instance.cells))
+    throw new Error("not a fog-of-war export (missing instance.cells)");
+  if (!Array.isArray(data.steps)) throw new Error("missing steps");
+  if (!data.initial) throw new Error("missing initial state");
+  if (!data.reference || typeof data.reference.H_star !== "number")
+    throw new Error("missing reference.H_star");
+}
+function computeBounds(run) {
+  const r = run.instance.hex_radius || 3.5;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const c of run.instance.cells) {
+    minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x);
+    minY = Math.min(minY, c.y); maxY = Math.max(maxY, c.y);
+  }
+  const pad = r * 2.6;
+  return {minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad};
+}
+function buildFrames(run) {
+  const frames = [];
+  const vis0 = new Set(run.initial.visible || []);
+  frames.push({
+    kind: "start", phase: null, stepNo: 0, cursor: 0,
+    label: "Start",
+    sub: "Only the belt around existing reserves is visible.",
+    plan: run.initial, chunk: [], swap: [], seed: null, tabu: [],
+    revealed: [], added: [], removed: [], visible: vis0,
+    showChunk: false, showSeed: false, showChange: false, showTabu: false,
+    cap: null, solver: run.solver, wall: null,
+  });
+  let prev = run.initial;
+  run.steps.forEach((s, i) => {
+    const chunk = s.chunk || [], swap = s.swap || [];
+    frames.push({
+      kind: "load", phase: s.phase, stepNo: s.step, cursor: i,
+      label: `Chunk ${s.step} · ${s.phase}`,
+      sub: `Discover and load ${chunk.length} cells` + (swap.length ? ` (${swap.length} swap)` : "") + (s.seed != null ? `, seed ${s.seed}` : "") + `. ${ (s.revealed || []).length } newly visible.`,
+      plan: prev, chunk, swap, seed: s.seed, tabu: s.tabu || [],
+      revealed: s.revealed || [], added: [], removed: [],
+      visible: new Set(s.visible || []),
+      showChunk: true, showSeed: true, showChange: false, showTabu: true,
+      cap: s.chunk_cap, solver: s.solver == null ? run.solver : s.solver, wall: s.wall_s,
+    });
+    frames.push({
+      kind: "solved", phase: s.phase, stepNo: s.step, cursor: i + 1,
+      label: `Chunk ${s.step} · ${s.phase}`,
+      sub: `Solved. ${(s.added || []).length} added, ${(s.removed || []).length} removed.`,
+      plan: s, chunk, swap, seed: null, tabu: s.tabu || [],
+      revealed: s.revealed || [], added: s.added || [], removed: s.removed || [],
+      visible: new Set(s.visible || []),
+      showChunk: true, showSeed: false, showChange: true, showTabu: true,
+      cap: s.chunk_cap, solver: s.solver == null ? run.solver : s.solver, wall: s.wall_s,
+    });
+    prev = s;
+  });
+  const last = run.steps.length ? run.steps[run.steps.length - 1] : run.initial;
+  frames.push({
+    kind: "final", phase: last.phase || null, stepNo: last.step || 0,
+    cursor: run.series.length - 1,
+    label: "Final plan",
+    sub: "Exploration finished. Chunk highlight cleared.",
+    plan: last, chunk: [], swap: [], seed: null, tabu: [],
+    revealed: [], added: [], removed: [],
+    visible: new Set(last.visible || run.initial.visible || []),
+    showChunk: false, showSeed: false, showChange: false, showTabu: false,
+    cap: null, solver: last.solver == null ? run.solver : last.solver, wall: null,
+  });
+  return frames;
+}
+function prepare(data, name) {
+  const run = {
+    name, solver: data.solver, seed: data.seed == null ? null : data.seed,
+    instance: data.instance, reference: data.reference,
+    initial: data.initial, steps: data.steps,
+  };
+  run.byId = new Map(data.instance.cells.map((c) => [c.id, c]));
+  run.freeIndex = new Map((data.instance.free_ids || []).map((id, i) => [id, i]));
+  run.optSet = Array.isArray(data.reference.optimum_cells) ? new Set(data.reference.optimum_cells) : null;
+  run.series = [data.initial.H, ...data.steps.map((s) => s.H)];
+  run.bounds = computeBounds(run);
+  run.frames = buildFrames(run);
+  run.frame = run.frames.length - 1;
+  run.wallTotal = data.steps.reduce((a, s) => a + (s.wall_s || 0), 0);
+  return run;
+}
+function coverageOf(run, selected) {
+  const out = {};
+  for (const h of HABS) {
+    const t = run.instance.targets[h.id];
+    if (!t) continue;
+    let added = 0;
+    for (const id of selected || []) {
+      const c = run.byId.get(id);
+      if (c) added += c.ha[h.id] || 0;
+    }
+    const already = t.already_protected_ha || 0;
+    const ha = already + added;
+    out[h.id] = {ha, added, already, target: t.target_ha, pct: t.target_ha ? ha / t.target_ha : 0};
+  }
+  return out;
+}
+function spentOf(run, selected) {
+  let s = 0;
+  for (const id of selected || []) {
+    const c = run.byId.get(id);
+    if (c) s += c.cost;
+  }
+  return s;
+}
+function connectivity(run, selected) {
+  const sel = new Set(selected || []);
+  const adj = new Map();
+  const touches = new Set();
+  for (const id of sel) {
+    const cell = run.byId.get(id);
+    if (!cell) continue;
+    const nbrs = [];
+    for (const n of cell.neighbours || []) {
+      if (sel.has(n)) nbrs.push(n);
+      const o = run.byId.get(n);
+      if (o && o.status === "protected") touches.add(id);
+    }
+    adj.set(id, nbrs);
+  }
+  const seen = new Set();
+  let isolated = 0, touching = 0;
+  const cells = [];
+  for (const id of sel) {
+    if (seen.has(id) || !adj.has(id)) continue;
+    const stack = [id];
+    const comp = [];
+    seen.add(id);
+    while (stack.length) {
+      const u = stack.pop();
+      comp.push(u);
+      for (const v of adj.get(u) || []) {
+        if (!seen.has(v)) { seen.add(v); stack.push(v); }
+      }
+    }
+    if (comp.some((c) => touches.has(c))) touching++;
+    else { isolated++; cells.push(...comp); }
+  }
+  return {n: sel.size, touching, isolated, cells};
+}
+function gapStory(run, selected) {
+  const B = run.instance.budget;
+  const minC = run.instance.min_cost_all_targets;
+  const lead = [];
+  if (typeof minC === "number" && minC > 0) {
+    const share = 100 * B / minC;
+    const shareTxt = Math.abs(share - Math.round(share)) < 0.05 ? String(Math.round(share)) : share.toFixed(1);
+    lead.push(`Meeting all four targets would cost at least ${money(minC)}.`);
+    lead.push(`This budget is ${money(B)} — ${shareTxt}% of that cost — so meeting every target is impossible by design.`);
+  }
+  lead.push("Targets are soft goals. The objective trades the shortfalls off. The budget is a hard constraint.");
+  const sel = new Set(selected || []);
+  const rows = HABS.map((h) => {
+    const t = run.instance.targets[h.id];
+    if (!t) return null;
+    let have = t.already_protected_ha || 0;
+    for (const id of sel) {
+      const c = run.byId.get(id);
+      if (c) have += c.ha[h.id] || 0;
+    }
+    const deficit = t.target_ha - have;
+    if (deficit <= 1e-3) return {...h, deficit: 0, cost: 0, met: true, complete: true};
+    const cells = [];
+    for (const c of run.instance.cells) {
+      if (c.status !== "free" || sel.has(c.id)) continue;
+      const ha = c.ha[h.id] || 0;
+      if (ha > 0) cells.push(c);
+    }
+    cells.sort((a, b) => a.cost / a.ha[h.id] - b.cost / b.ha[h.id]);
+    let got = 0, cost = 0, complete = false;
+    for (const c of cells) {
+      got += c.ha[h.id];
+      cost += c.cost;
+      if (got >= deficit - 1e-6) { complete = true; break; }
+    }
+    return {...h, deficit, cost, met: false, complete, got};
+  }).filter(Boolean);
+  const open = rows.filter((r) => !r.met).sort((a, b) => a.cost - b.cost || a.label.localeCompare(b.label));
+  const left = Math.max(0, B - spentOf(run, selected));
+  let acc = 0, k = 0, accLeft = 0, kLeft = 0;
+  for (const r of open) {
+    if (!r.complete) break;
+    if (acc + r.cost <= B + 1e-6) { acc += r.cost; k++; }
+    else break;
+  }
+  for (const r of open) {
+    if (!r.complete) break;
+    if (accLeft + r.cost <= left + 1e-6) { accLeft += r.cost; kLeft++; }
+    else break;
+  }
+  const items = open.map((g, i) => {
+    const price = g.complete ? money(g.cost) : `${money(g.cost)}, still short of the hectares`;
+    return `${i + 1}. ${g.label}: ${money(g.deficit)} ha still short, ${price} to close on its own.`;
+  });
+  const met = rows.filter((r) => r.met).map((r) => r.label);
+  if (met.length) items.push(`${met.join(", ")} ${met.length > 1 ? "are" : "is"} already at or past the soft target.`);
+  let tail;
+  if (!open.length) {
+    tail = "Every soft target is met or exceeded at this step. That still does not make all four targets possible together.";
+  } else if (k === 0) {
+    tail = `Paying cheapest first, the full budget B covers none of these open gaps on their own. Money left after this step is ${money(left)}. Each price ignores the other habitats.`;
+  } else {
+    tail = `Paying cheapest first, the full budget B covers ${k} of these ${open.length} (sum ${money(acc)}). Money left after this step is ${money(left)}, which covers ${kLeft}. Each price ignores the other habitats, so this is not a joint plan.`;
+  }
+  return {lead, items, tail};
+}
+function metricsModel(run, frame) {
+  const selected = frame.plan.selected || [];
+  const cov = coverageOf(run, selected);
+  const spent = spentOf(run, selected);
+  const B = run.instance.budget;
+  const H = frame.plan.H;
+  const Hstar = run.reference.H_star;
+  const gap = (H - Hstar) / Math.abs(Hstar) * 100;
+  return {
+    selected, cov, spent, B, left: B - spent, H, Hstar,
+    sa: typeof run.reference.sa_best === "number" ? run.reference.sa_best : null,
+    gap, conn: connectivity(run, selected), why: gapStory(run, selected),
+    solver: frame.solver, satisfied: spent <= B + 0.01,
+    cap: frame.cap, kind: frame.kind, phase: frame.phase, wall: frame.wall,
+    label: frame.label, sub: frame.sub, nFree: (run.instance.free_ids || []).length,
+    nVis: frame.visible.size, cursor: frame.cursor,
+  };
+}
+function audit(run) {
+  const last = run.steps[run.steps.length - 1];
+  if (!last) return [];
+  const bad = [];
+  const spent = spentOf(run, last.selected);
+  if (Math.abs(spent - last.budget_spent) > 0.2) bad.push("budget");
+  const conn = connectivity(run, last.selected);
+  if (conn.isolated !== last.isolated_blocks) bad.push(`isolated blocks ${conn.isolated} vs file ${last.isolated_blocks}`);
+  if (conn.touching !== last.blocks_touching_reserve) bad.push(`reserve blocks ${conn.touching} vs file ${last.blocks_touching_reserve}`);
+  const cov = coverageOf(run, last.selected);
+  for (const h of HABS) {
+    const e = last.coverage && last.coverage[h.id];
+    if (e && Math.abs(e.pct - cov[h.id].pct) > 0.002) bad.push(h.label);
+  }
+  return bad;
+}
+
+function current() { return state.runs[state.active] || null; }
+function hexPoints(cx, cy, radius) {
+  let s = "";
+  for (let k = 0; k < 6; k++) {
+    const a = (Math.PI / 3) * k;
+    s += (cx + radius * Math.cos(a)).toFixed(2) + "," + (cy + radius * Math.sin(a)).toFixed(2) + " ";
+  }
+  return s;
+}
+function starPoints(cx, cy, radius) {
+  let s = "";
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? radius : radius * 0.42;
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    s += (cx + rad * Math.cos(a)).toFixed(2) + "," + (cy + rad * Math.sin(a)).toFixed(2) + " ";
+  }
+  return s;
+}
+function scene(run, frame) {
+  const sel = new Set(frame.plan.selected || []);
+  const chunk = new Set(frame.showChunk ? frame.chunk : []);
+  const swap = new Set(frame.showChunk ? frame.swap : []);
+  const tabu = new Set(frame.showTabu ? frame.tabu : []);
+  const added = new Set(frame.showChange ? frame.added : []);
+  const removed = new Set(frame.showChange ? frame.removed : []);
+  const opt = state.compare ? run.optSet : null;
+  const iso = new Set(state.isolated ? connectivity(run, frame.plan.selected || []).cells : []);
+  return run.instance.cells.map((c) => {
+    let kind = "fog";
+    if (c.status === "protected") kind = "protected";
+    else if (c.status === "excluded") kind = "excluded";
+    else if (sel.has(c.id)) kind = "selected";
+    else if (frame.visible.has(c.id) || chunk.has(c.id)) kind = "visible";
+    return {
+      c, kind,
+      chunk: chunk.has(c.id),
+      swap: swap.has(c.id),
+      tabu: tabu.has(c.id) && !chunk.has(c.id),
+      badge: added.has(c.id) ? "+" : removed.has(c.id) ? "−" : null,
+      seed: !!(frame.showSeed && frame.seed === c.id),
+      onlyOurs: !!(opt && sel.has(c.id) && !opt.has(c.id)),
+      onlyOpt: !!(opt && opt.has(c.id) && !sel.has(c.id) && c.status !== "protected"),
+      iso: iso.has(c.id),
+    };
+  });
+}
+function fillMap(svg, run, frame) {
+  const b = run.bounds;
+  const r = run.instance.hex_radius;
+  svg.setAttribute("viewBox", `${b.minX} ${-b.maxY} ${b.maxX - b.minX} ${b.maxY - b.minY}`);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  const parts = [];
+  parts.push(`<rect x="${b.minX}" y="${-b.maxY}" width="${b.maxX - b.minX}" height="${b.maxY - b.minY}" fill="#EFECE4"/>`);
+  parts.push(`<defs>
+    <pattern id="fog" width="1.5" height="1.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.5" height="1.5" fill="#C5C8CE"/><line x1="0" y1="0" x2="0" y2="1.5" stroke="#7E868F" stroke-width="0.32"/></pattern>
+    <pattern id="prot" width="1.55" height="1.55" patternUnits="userSpaceOnUse"><rect width="1.55" height="1.55" fill="#1E4D32"/><circle cx="0.78" cy="0.78" r="0.28" fill="#D7EFE0"/></pattern>
+    <pattern id="tabu" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="1.6" stroke="#1F2328" stroke-width="0.28"/></pattern>
+  </defs>`);
+  const cells = scene(run, frame);
+  for (const d of cells) {
+    const fill = d.kind === "protected" ? "url(#prot)"
+      : d.kind === "selected" ? "#7CC47F"
+      : d.kind === "visible" ? "#F4F0E6"
+      : d.kind === "excluded" ? "#B7B1A8"
+      : "url(#fog)";
+    const stroke = d.kind === "selected" ? "#1E4D32" : "#FFFFFF";
+    parts.push(`<polygon data-id="${d.c.id}" points="${hexPoints(d.c.x, -d.c.y, r)}" fill="${fill}" stroke="${stroke}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+  }
+  for (const d of cells) {
+    if (!d.tabu) continue;
+    parts.push(`<polygon points="${hexPoints(d.c.x, -d.c.y, r)}" fill="url(#tabu)" stroke="none" pointer-events="none"/>`);
+  }
+  for (const d of cells) {
+    if (!d.chunk) continue;
+    parts.push(`<polygon points="${hexPoints(d.c.x, -d.c.y, r)}" fill="none" stroke="#1B5FA8" stroke-width="2.6" vector-effect="non-scaling-stroke" pointer-events="none"/>`);
+  }
+  for (const d of cells) {
+    if (!d.swap) continue;
+    parts.push(`<polygon points="${hexPoints(d.c.x, -d.c.y, r * 0.78)}" fill="none" stroke="#E69F00" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke" pointer-events="none"/>`);
+  }
+  for (const d of cells) {
+    if (!d.iso) continue;
+    parts.push(`<polygon points="${hexPoints(d.c.x, -d.c.y, r)}" fill="none" stroke="#D55E00" stroke-width="3" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" pointer-events="none"/>`);
+  }
+  for (const d of cells) {
+    const cy = -d.c.y;
+    if (d.onlyOurs) {
+      const s = r * 0.34;
+      const y = cy - r * 0.15;
+      parts.push(`<polygon points="${d.c.x},${y - s} ${d.c.x + s},${y + s * 0.75} ${d.c.x - s},${y + s * 0.75}" fill="#E69F00" stroke="#1F2328" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`);
+    }
+    if (d.onlyOpt) {
+      const s = r * 0.28;
+      const y = cy - r * 0.15;
+      parts.push(`<polygon points="${d.c.x},${y - s} ${d.c.x + s},${y} ${d.c.x},${y + s} ${d.c.x - s},${y}" fill="#0072B2" stroke="#FFFFFF" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`);
+    }
+    if (d.badge) {
+      const col = d.badge === "+" ? "#0072B2" : "#D55E00";
+      parts.push(`<circle cx="${d.c.x}" cy="${cy}" r="${(r * 0.34).toFixed(2)}" fill="${col}" pointer-events="none"/>`);
+      parts.push(`<text x="${d.c.x}" y="${cy}" text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-size="${(r * 0.46).toFixed(2)}" font-family="system-ui,sans-serif" font-weight="700" pointer-events="none">${d.badge}</text>`);
+    }
+    if (d.seed) {
+      parts.push(`<polygon points="${starPoints(d.c.x, cy, r * 0.62)}" fill="#F2C14E" stroke="#1F2328" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`);
+    }
+  }
+  svg.innerHTML = parts.join("");
+}
+
+function chartSVG(run, model) {
+  const W = 400, Ht = 168, L = 46, R = 8, T = 10, B = 22;
+  const ys = run.series;
+  const marks = [{v: model.Hstar, name: "H*", dash: ""}];
+  if (model.sa != null) marks.push({v: model.sa, name: "SA", dash: "4 3"});
+  let lo = Math.min(...ys, ...marks.map((m) => m.v));
+  let hi = Math.max(...ys, ...marks.map((m) => m.v));
+  const pad = (hi - lo) * 0.08 || 0.05;
+  lo -= pad; hi += pad;
+  const X = (i) => L + (ys.length < 2 ? (W - L - R) / 2 : i * (W - L - R) / (ys.length - 1));
+  const Y = (v) => T + (hi - v) / (hi - lo) * (Ht - T - B);
+  let d = "";
+  ys.forEach((v, i) => { d += (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1) + " "; });
+  const ticks = [0, 1, 2].map((i) => lo + (hi - lo) * (1 - i / 2));
+  let ticksSvg = "";
+  for (const v of [lo + (hi - lo) * 0.02, (lo + hi) / 2, hi - (hi - lo) * 0.02]) {
+    const yy = Y(v);
+    ticksSvg += `<line x1="${L}" y1="${yy.toFixed(1)}" x2="${W - R}" y2="${yy.toFixed(1)}" stroke="#E6E1D8"/>`;
+    ticksSvg += `<text x="${L - 4}" y="${yy.toFixed(1)}" text-anchor="end" dominant-baseline="middle" font-size="11" fill="#5B6169">${v.toFixed(Math.abs(hi - lo) > 2 ? 1 : 2)}</text>`;
+  }
+  let markSvg = "";
+  const used = [];
+  for (const m of marks) {
+    let yy = Y(m.v);
+    for (const u of used) if (Math.abs(u - yy) < 12) yy = u + 12;
+    used.push(yy);
+    markSvg += `<line x1="${L}" y1="${Y(m.v).toFixed(1)}" x2="${W - R}" y2="${Y(m.v).toFixed(1)}" stroke="${m.name === "SA" ? "#8A5A00" : "#1F2328"}" stroke-dasharray="${m.dash}" stroke-width="${m.name === "SA" ? 1.5 : 1.5}"/>`;
+    markSvg += `<text x="${W - R}" y="${yy.toFixed(1)}" text-anchor="end" font-size="11" fill="${m.name === "SA" ? "#8A5A00" : "#1F2328"}">${m.name} ${fmtH(m.v, m.name === "H*" ? 6 : 4)}</text>`;
+  }
+  const cx = X(Math.max(0, Math.min(ys.length - 1, model.cursor)));
+  const cy = Y(ys[Math.max(0, Math.min(ys.length - 1, model.cursor))]);
+  return `<svg class="chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Objective over chunks">
+    ${ticksSvg}${markSvg}
+    <path d="${d}" fill="none" stroke="#1B5FA8" stroke-width="2"/>
+    <line x1="${cx.toFixed(1)}" y1="${T}" x2="${cx.toFixed(1)}" y2="${Ht - B}" stroke="#1B5FA8" stroke-opacity="0.35"/>
+    <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="#1B5FA8" stroke="#FFFFFF" stroke-width="1.5"/>
+    <text x="${L}" y="${Ht - 4}" font-size="11" fill="#5B6169">chunk</text>
+  </svg>`;
+}
+function capCaption(model) {
+  if (model.kind === "start") return "No chunk yet. Nothing has been spent.";
+  if (model.kind === "final") return "Final plan. The explore cap is no longer drawn. Total spend is still within B.";
+  if (model.cap == null) return "Fill phase: the per-chunk cap is off, so a chunk may use any money left. Total spend still cannot pass B.";
+  return `Explore cap on this chunk: ${money(model.cap)} (what the chunk already holds, plus 50% of the money still free). That caps the chunk, not the whole plan. Total spend cannot pass B.`;
+}
+function paintMetrics(run, model) {
+  const scale = Math.max(1.15, ...HABS.map((h) => model.cov[h.id] ? model.cov[h.id].pct : 0));
+  const habs = HABS.filter((h) => model.cov[h.id]).map((h) => {
+    const c = model.cov[h.id];
+    const hundred = 100 / scale;
+    const alreadyW = Math.min(c.already / c.target, 1) / scale * 100;
+    const under = Math.min(c.pct, 1) / scale * 100;
+    const addedW = Math.max(0, under - alreadyW);
+    const overW = Math.max(0, c.pct - 1) / scale * 100;
+    const slug = h.id === "flooded_forest" ? "flooded" : h.id === "grassland" ? "grass" : h.id;
+    return `<div class="hab">
+      <div class="hab-top"><span class="name">${h.label}</span><span>${(100 * c.pct).toFixed(1)}%</span></div>
+      <div class="fine">${money(c.already)} already + ${money(c.added)} by us · target ${money(c.target)} ha</div>
+      <div class="track" aria-hidden="true">
+        <div class="seg" style="left:0;width:${alreadyW}%;background:${h.dark}"></div>
+        <div class="seg added ${slug}" style="left:${alreadyW}%;width:${addedW}%;background:${h.color}"></div>
+        <div class="seg over" style="left:${hundred}%;width:${overW}%"></div>
+        <i class="hundred" style="left:${hundred}%" title="100% of target"></i>
+      </div>
+    </div>`;
+  }).join("");
+  const capLeft = model.cap == null ? null : Math.max(0, Math.min(100, 100 * model.cap / model.B));
+  const spentW = Math.max(0, Math.min(100, 100 * model.spent / model.B));
+  const why = model.why;
+  const wall = model.kind === "final"
+    ? `Total chunk-solve time ${run.wallTotal.toFixed(1)} s.`
+    : (model.kind === "solved" && model.wall != null ? `This chunk solved in ${model.wall.toFixed(1)} s.` : "");
+  const auditMsg = run._audit && run._audit.length ? `<p class="fine">Check: ${esc(run._audit.join("; "))}</p>` : "";
+  $("metrics").innerHTML = `
+    <section class="sec">
+      <h2>Solver</h2>
+      <div style="font-size:22px;font-weight:750">${esc(solverLabel(model.solver))}</div>
+      <div class="fine">${esc(solverNote(model.solver))}</div>
+    </section>
+    <section class="sec">
+      <h2>Objective · lower is better</h2>
+      <div class="bignum">${fmtH(model.H)}</div>
+      <div class="gapline">gap to optimum: ${model.gap.toFixed(2)}%</div>
+      <div class="fine">Against certified optimum H* = ${fmtH(model.Hstar, 6)} (MILP), not against SA${model.sa == null ? ". SA best was not in the reference file." : " best " + fmtH(model.sa) + "."}</div>
+      ${chartSVG(run, model)}
+      <div class="fine">Solid line H* · ${model.sa == null ? "no SA line" : "dashed line SA"} · dot is this frame</div>
+    </section>
+    <section class="sec">
+      <h2>Budget — hard constraint</h2>
+      <div class="budget-top">
+        <div class="bignum">${(100 * model.spent / model.B).toFixed(1)}%</div>
+        <span class="badge ${model.satisfied ? "ok" : "bad"}">${model.satisfied ? "✓ satisfied" : "! over budget"}</span>
+      </div>
+      <div class="fine">${money(model.spent)} spent · ${money(model.left)} left · B = ${money(model.B)}</div>
+      <div class="track" aria-hidden="true">
+        <div class="seg spent" style="width:${spentW}%"></div>
+        ${capLeft == null ? "" : `<i class="capmark" style="left:${capLeft}%"></i>`}
+      </div>
+      <div class="fine">${capCaption(model)}</div>
+    </section>
+    <section class="sec">
+      <h2>Targets — soft goals</h2>
+      <div class="fine">Already protected, plus what this plan adds, against each target. The mark is 100%. Past the mark is overshoot. Not all four can be met.</div>
+      ${habs}
+    </section>
+    <section class="sec">
+      <h2>Why not every target is met</h2>
+      <div id="why">
+        ${why.lead.map((p) => `<p>${esc(p)}</p>`).join("")}
+        <ul>${why.items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+        <p>${esc(why.tail)}</p>
+      </div>
+    </section>
+    <section class="sec">
+      <h2>Connectivity</h2>
+      <div><b>${model.conn.n}</b> cells selected</div>
+      <div><b>${model.conn.touching}</b> ${model.conn.touching === 1 ? "block touches" : "blocks touch"} a reserve</div>
+      <div><b>${model.conn.isolated}</b> isolated ${model.conn.isolated === 1 ? "block" : "blocks"}</div>
+      <div class="fine">A block is a connected group of selected cells. It is isolated when none of them shares a side with an existing reserve. ${model.nVis} / ${model.nFree} free cells are visible. ${wall}</div>
+      ${auditMsg}
+    </section>`;
+}
+function paintLegend(run) {
+  const optOff = !run.optSet;
+  $("legend").innerHTML = `
+    <span class="chip"><i class="sw prot"></i>Already protected</span>
+    <span class="chip"><i class="sw sel"></i>Selected by us</span>
+    <span class="chip"><i class="sw vis"></i>Visible, free</span>
+    <span class="chip"><i class="sw fog"></i>Fog</span>
+    <span class="chip"><i class="sw chunk"></i>Active chunk</span>
+    <span class="chip"><i class="sw swap"></i>Swap cell</span>
+    <span class="chip"><i class="sw tabu"></i>Tabu</span>
+    <span class="chip"><i class="sw star"></i>Seed</span>
+    <span class="chip"><i class="sw plus"></i>Added</span>
+    <span class="chip"><i class="sw minus"></i>Removed</span>
+    <span class="chip"><i class="sw iso"></i>Isolated block</span>
+    <span class="chip"><i class="sw ours"></i>In our plan, not in H*</span>
+    <span class="chip"><i class="sw opt"></i>In H*, not in our plan</span>
+    <label><input id="tog-iso" type="checkbox" ${state.isolated ? "checked" : ""}> Isolated blocks</label>
+    <label title="${optOff ? "The reference file has H* but not the certified cell ids." : "Cells only in our plan, and cells only in H*."}"><input id="tog-opt" type="checkbox" ${state.compare ? "checked" : ""} ${optOff ? "disabled" : ""}> Compare with optimum</label>
+    ${optOff ? `<span class="fine">Certified plan cell ids are not in the reference file. Gap still uses H*.</span>` : ""}`;
+}
+function paintTimeline(run) {
+  const frames = run.frames;
+  const f = frames[run.frame];
+  $("scrub").max = String(frames.length - 1);
+  $("scrub").value = String(run.frame);
+  $("counter").textContent = `${run.frame + 1} / ${frames.length}`;
+  const segs = [];
+  for (const fr of frames) {
+    const key = fr.kind === "start" ? "start" : fr.kind === "final" ? "final" : fr.phase;
+    if (!segs.length || segs[segs.length - 1].key !== key) segs.push({key, n: 0, label: key});
+    segs[segs.length - 1].n++;
+  }
+  $("bands").innerHTML = segs.map((s) => `<span class="${s.key}" style="flex:${s.n}">${s.n > 2 ? esc(s.label) : ""}</span>`).join("");
+  $("play").textContent = state.playing ? "Pause" : "Play";
+  $("back").disabled = run.frame <= 0;
+  $("fwd").disabled = run.frame >= frames.length - 1;
+}
+function paintTable() {
+  if (!state.runs.length) { $("table-wrap").innerHTML = ""; return; }
+  const head = `<tr><th>Run</th><th>Solver</th><th>Final H</th><th>Gap</th><th>Budget</th>${HABS.map((h) => `<th>${h.label}</th>`).join("")}</tr>`;
+  const rows = state.runs.map((run, i) => {
+    const last = run.steps[run.steps.length - 1] || run.initial;
+    const spent = spentOf(run, last.selected || []);
+    const B = run.instance.budget;
+    const gap = (last.H - run.reference.H_star) / Math.abs(run.reference.H_star) * 100;
+    const cov = coverageOf(run, last.selected || []);
+    return `<tr data-i="${i}" class="${i === state.active ? "active" : ""}">
+      <td>${esc(run.name)}</td><td>${esc(solverLabel(run.solver))}</td>
+      <td>${fmtH(last.H)}</td><td>${gap.toFixed(2)}%</td><td>${(100 * spent / B).toFixed(1)}%</td>
+      ${HABS.map((h) => `<td>${cov[h.id] ? (100 * cov[h.id].pct).toFixed(0) + "%" : "—"}</td>`).join("")}
+    </tr>`;
+  }).join("");
+  $("table-wrap").innerHTML = `<table><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+}
+function paintHead(run, frame, model) {
+  $("frame-label").textContent = frame.label;
+  $("frame-sub").textContent = `${frame.sub} ${model.nVis} / ${model.nFree} free cells visible.`;
+  const pill = $("solver-pill");
+  pill.hidden = false;
+  pill.innerHTML = `<strong>${esc(solverLabel(model.solver))}</strong><span>${esc(solverNote(model.solver))}</span>`;
+  $("map").setAttribute("aria-label", frame.label + ". " + solverLabel(model.solver));
+  const inst = run.instance;
+  $("brand-sub").textContent = `${inst.name || "instance"} · ${(inst.free_ids || []).length} free cells · B = ${money(inst.budget)}`;
+}
+function render() {
+  const run = current();
+  const idle = !run;
+  $("empty").hidden = !idle;
+  $("honesty").hidden = idle || state.tab !== "walk";
+  $("clear").hidden = idle && !benchHasAny();
+  $("png").disabled = idle;
+  $("gif").disabled = idle || state.encoding;
+  $("play").disabled = idle;
+  $("back").disabled = idle;
+  $("fwd").disabled = idle;
+  $("scrub").disabled = idle;
+  $("main").hidden = state.tab !== "walk";
+  $("bench").hidden = state.tab !== "bench";
+  paintTable();
+  if (state.tab === "bench") renderBench();
+  if (idle) {
+    $("metrics").innerHTML = "";
+    $("legend").innerHTML = "";
+    $("solver-pill").hidden = true;
+    $("frame-label").textContent = "No run loaded";
+    $("frame-sub").textContent = "Load one or more exports (exact, BF-DCQO, or null).";
+    $("map").innerHTML = "";
+    $("bands").innerHTML = "";
+    $("counter").textContent = "";
+    return;
+  }
+  const frame = run.frames[run.frame];
+  const model = metricsModel(run, frame);
+  fillMap($("map"), run, frame);
+  paintMetrics(run, model);
+  paintLegend(run);
+  paintTimeline(run);
+  paintTable();
+  paintHead(run, frame, model);
+  document.querySelectorAll("#speeds button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === state.speed));
+  });
+}
+function stopPlay() {
+  state.playing = false;
+  if (state.timer) clearTimeout(state.timer);
+  state.timer = null;
+}
+function schedule() {
+  const run = current();
+  if (!run || !state.playing) return;
+  const frame = run.frames[run.frame];
+  state.timer = setTimeout(() => {
+    if (!state.playing) return;
+    if (run.frame >= run.frames.length - 1) { stopPlay(); render(); return; }
+    run.frame++;
+    render();
+    schedule();
+  }, frameMs(frame) / state.speed);
+}
+function play() {
+  const run = current();
+  if (!run) return;
+  if (state.playing) { stopPlay(); render(); return; }
+  if (run.frame >= run.frames.length - 1) run.frame = 0;
+  state.playing = true;
+  render();
+  schedule();
+}
+function step(d) {
+  const run = current();
+  if (!run) return;
+  stopPlay();
+  run.frame = Math.max(0, Math.min(run.frames.length - 1, run.frame + d));
+  render();
+}
+
+function deltaOf(run, plan, id) {
+  if (!plan || !plan.delta) return null;
+  const i = run.freeIndex.get(id);
+  if (i == null) return null;
+  return typeof plan.delta[i] === "number" ? plan.delta[i] : null;
+}
+function tipHTML(run, frame, cell) {
+  const lines = [`<b>Cell ${cell.id}</b> · ${esc(cell.status)}`, `Cost ${money(cell.cost)}`];
+  for (const h of HABS) lines.push(`${h.label}: ${money(cell.ha[h.id] || 0)} ha`);
+  if (cell.status === "free") {
+    const d = deltaOf(run, frame.plan, cell.id);
+    lines.push(d == null ? "Δ not in this file" : `ΔH if flipped: ${fmtDelta(d)} <span class="fine">(negative lowers H)</span>`);
+  }
+  if (run.optSet) lines.push(run.optSet.has(cell.id) ? "In the certified optimum" : "Not in the certified optimum");
+  else lines.push("Certified plan not in the reference file");
+  const flags = [];
+  if (frame.showSeed && frame.seed === cell.id) flags.push("seed");
+  if (frame.showChunk && (frame.chunk || []).includes(cell.id)) flags.push("in this chunk");
+  if (frame.showChunk && (frame.swap || []).includes(cell.id)) flags.push("swap cell");
+  if ((frame.added || []).includes(cell.id)) flags.push("added this step");
+  if ((frame.removed || []).includes(cell.id)) flags.push("removed this step");
+  if ((frame.tabu || []).includes(cell.id)) flags.push("tabu");
+  if (flags.length) lines.push(flags.join(" · "));
+  return lines.join("<br>");
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function svgToImage(svg, w, h) {
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", SVGNS);
+  clone.setAttribute("width", String(w));
+  clone.setAttribute("height", String(h));
+  const xml = new XMLSerializer().serializeToString(clone);
+  const url = URL.createObjectURL(new Blob([xml], {type: "image/svg+xml;charset=utf-8"}));
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("map image failed")); };
+    img.src = url;
+  });
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function wrapText(ctx, text, maxW) {
+  const words = String(text).split(" ");
+  const lines = [];
+  let cur = "";
+  for (const word of words) {
+    const t = cur ? cur + " " + word : word;
+    if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = word; }
+    else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+async function composePoster(run, frame, model, scale) {
+  const W = 1400, Ht = 800;
+  const canvas = document.createElement("canvas");
+  canvas.width = W * scale;
+  canvas.height = Ht * scale;
+  const ctx = canvas.getContext("2d", {willReadFrequently: scale === 1});
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "#F4F1EA";
+  ctx.fillRect(0, 0, W, Ht);
+  ctx.fillStyle = "#1F2328";
+  ctx.font = "700 28px system-ui, sans-serif";
+  ctx.fillText(frame.label, 20, 36);
+  ctx.font = "16px system-ui, sans-serif";
+  ctx.fillStyle = "#5B6169";
+  ctx.fillText(frame.sub, 20, 58);
+  const mapSvg = document.createElementNS(SVGNS, "svg");
+  fillMap(mapSvg, run, frame);
+  const img = await svgToImage(mapSvg, 860, 680);
+  roundRect(ctx, 16, 72, 860, 680, 12);
+  ctx.save();
+  ctx.clip();
+  ctx.drawImage(img, 16, 72, 860, 680);
+  ctx.restore();
+  ctx.fillStyle = "#FFFcf8";
+  roundRect(ctx, 892, 72, 492, 708, 12);
+  ctx.fill();
+  let y = 100;
+  const x = 910, maxW = 456;
+  function heading(text) {
+    ctx.fillStyle = "#5B6169";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.fillText(text.toUpperCase(), x, y);
+    y += 22;
+  }
+  function paragraph(text, size, color, gap) {
+    ctx.fillStyle = color;
+    ctx.font = size;
+    for (const line of wrapText(ctx, text, maxW)) {
+      ctx.fillText(line, x, y);
+      y += gap;
+    }
+  }
+  heading("Solver");
+  ctx.fillStyle = "#1F2328";
+  ctx.font = "700 22px system-ui, sans-serif";
+  ctx.fillText(solverLabel(model.solver), x, y);
+  y += 20;
+  paragraph(solverNote(model.solver), "15px system-ui, sans-serif", "#5B6169", 18);
+  y += 8;
+  heading("Objective · lower is better");
+  ctx.fillStyle = "#1F2328";
+  ctx.font = "700 40px system-ui, sans-serif";
+  ctx.fillText(fmtH(model.H), x, y + 10);
+  y += 36;
+  ctx.font = "700 20px system-ui, sans-serif";
+  ctx.fillText(`gap to optimum: ${model.gap.toFixed(2)}%`, x, y);
+  y += 20;
+  paragraph(`Against certified optimum H* = ${fmtH(model.Hstar, 6)} (MILP), not against SA.`, "14px system-ui, sans-serif", "#5B6169", 17);
+  y += 6;
+  heading("Budget — hard constraint");
+  ctx.fillStyle = "#1F2328";
+  ctx.font = "700 32px system-ui, sans-serif";
+  ctx.fillText(`${(100 * model.spent / model.B).toFixed(1)}%`, x, y + 4);
+  ctx.font = "700 16px system-ui, sans-serif";
+  ctx.fillStyle = model.satisfied ? "#1E4D32" : "#8A3B12";
+  ctx.fillText(model.satisfied ? "✓ satisfied" : "! over budget", x + 150, y + 2);
+  y += 24;
+  paragraph(`${money(model.spent)} spent · ${money(model.left)} left · B = ${money(model.B)}`, "15px system-ui, sans-serif", "#1F2328", 18);
+  const barY = y, barW = 440;
+  ctx.fillStyle = "#E7E2D8";
+  roundRect(ctx, x, barY, barW, 14, 4);
+  ctx.fill();
+  ctx.fillStyle = "#5C6B73";
+  const sw = Math.max(0, Math.min(1, model.spent / model.B)) * barW;
+  if (sw > 0) { roundRect(ctx, x, barY, Math.max(sw, 4), 14, 4); ctx.fill(); }
+  if (model.cap != null) {
+    const cx = x + Math.max(0, Math.min(1, model.cap / model.B)) * barW;
+    ctx.strokeStyle = "#E69F00";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, barY - 3);
+    ctx.lineTo(cx, barY + 17);
+    ctx.stroke();
+  }
+  y = barY + 32;
+  paragraph(capCaption(model), "13px system-ui, sans-serif", "#5B6169", 16);
+  y += 6;
+  heading("Targets — soft goals");
+  for (const h of HABS) {
+    const c = model.cov[h.id];
+    if (!c) continue;
+    ctx.fillStyle = "#1F2328";
+    ctx.font = "700 15px system-ui, sans-serif";
+    ctx.fillText(h.label, x, y);
+    ctx.font = "15px system-ui, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`${(100 * c.pct).toFixed(1)}%`, x + barW, y);
+    ctx.textAlign = "left";
+    y += 8;
+    ctx.fillStyle = "#E7E2D8";
+    roundRect(ctx, x, y, barW, 12, 3);
+    ctx.fill();
+    const sc = Math.max(1.15, c.pct);
+    ctx.fillStyle = h.dark;
+    ctx.fillRect(x, y, Math.min(c.already / c.target, c.pct) / sc * barW, 12);
+    ctx.fillStyle = h.color;
+    const aW = Math.min(c.already / c.target, 1) / sc * barW;
+    const uW = Math.min(c.pct, 1) / sc * barW;
+    ctx.fillRect(x + aW, y, Math.max(0, uW - aW), 12);
+    ctx.strokeStyle = "#1F2328";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const hx = x + (1 / sc) * barW;
+    ctx.moveTo(hx, y - 2);
+    ctx.lineTo(hx, y + 14);
+    ctx.stroke();
+    y += 22;
+  }
+  y += 4;
+  heading("Connectivity");
+  paragraph(`${model.conn.n} cells selected · ${model.conn.touching} touching a reserve · ${model.conn.isolated} isolated.`, "16px system-ui, sans-serif", "#1F2328", 20);
+  paragraph("Budget is a hard constraint. Targets are soft goals and cannot all be met.", "14px system-ui, sans-serif", "#5B6169", 18);
+  return canvas;
+}
+
+const BITS = 12, HSIZE = 5003;
+const MASKS = [0,1,3,7,15,31,63,127,255,511,1023,2047,4095,8191,16383,32767,65535];
+function lzwBytes(pixels, colorDepth) {
+  const initCodeSize = Math.max(2, colorDepth);
+  const htab = new Int32Array(HSIZE);
+  const codetab = new Int32Array(HSIZE);
+  htab.fill(-1);
+  let hshift = 0;
+  for (let f = HSIZE; f < 65536; f *= 2) hshift++;
+  hshift = 8 - hshift;
+  const initBits = initCodeSize + 1;
+  let nBits = initBits;
+  let maxcode = (1 << nBits) - 1;
+  const ClearCode = 1 << (initBits - 1);
+  const EOFCode = ClearCode + 1;
+  let freeEnt = ClearCode + 2;
+  let clearFlg = false;
+  let curAccum = 0, curBits = 0;
+  const out = [];
+  const packet = [];
+  function emitByte(b) {
+    packet.push(b & 255);
+    if (packet.length === 255) {
+      out.push(255);
+      for (let i = 0; i < 255; i++) out.push(packet[i]);
+      packet.length = 0;
+    }
+  }
+  function output(code) {
+    curAccum &= MASKS[curBits];
+    if (curBits > 0) curAccum |= code << curBits;
+    else curAccum = code;
+    curBits += nBits;
+    while (curBits >= 8) {
+      emitByte(curAccum & 255);
+      curAccum >>= 8;
+      curBits -= 8;
+    }
+    if (freeEnt > maxcode || clearFlg) {
+      if (clearFlg) {
+        nBits = initBits;
+        maxcode = (1 << nBits) - 1;
+        clearFlg = false;
+      } else {
+        nBits++;
+        maxcode = nBits === BITS ? (1 << nBits) : (1 << nBits) - 1;
+      }
+    }
+    if (code === EOFCode) {
+      while (curBits > 0) {
+        emitByte(curAccum & 255);
+        curAccum >>= 8;
+        curBits -= 8;
+      }
+      if (packet.length) {
+        out.push(packet.length);
+        for (const b of packet) out.push(b);
+      }
+    }
+  }
+  output(ClearCode);
+  let ent = pixels[0];
+  for (let idx = 1; idx < pixels.length; idx++) {
+    const c = pixels[idx];
+    const fcode = (c << BITS) + ent;
+    let i = (c << hshift) ^ ent;
+    i %= HSIZE;
+    if (i < 0) i += HSIZE;
+    if (htab[i] === fcode) { ent = codetab[i]; continue; }
+    const disp = i === 0 ? 1 : HSIZE - i;
+    let found = false;
+    while (htab[i] >= 0) {
+      i -= disp;
+      if (i < 0) i += HSIZE;
+      if (htab[i] === fcode) { ent = codetab[i]; found = true; break; }
+    }
+    if (found) continue;
+    output(ent);
+    ent = c;
+    if (freeEnt < (1 << BITS)) {
+      codetab[i] = freeEnt++;
+      htab[i] = fcode;
+    } else {
+      htab.fill(-1);
+      freeEnt = ClearCode + 2;
+      clearFlg = true;
+      output(ClearCode);
+    }
+  }
+  output(ent);
+  output(EOFCode);
+  return out;
+}
+function encodeGif(w, h, frames, palette) {
+  const chunks = [];
+  const push = (arr) => chunks.push(arr instanceof Uint8Array ? arr : Uint8Array.from(arr));
+  const u16 = (n) => [n & 255, (n >> 8) & 255];
+  push([0x47,0x49,0x46,0x38,0x39,0x61, ...u16(w), ...u16(h), 0xF7, 0, 0]);
+  push(palette);
+  push([0x21,0xFF,0x0B, ...Array.from("NETSCAPE2.0").map((c) => c.charCodeAt(0)), 3, 1, 0, 0, 0]);
+  for (const fr of frames) {
+    push([0x21,0xF9,0x04, 0x04, ...u16(fr.delay), 0, 0]);
+    push([0x2C, ...u16(0), ...u16(0), ...u16(w), ...u16(h), 0]);
+    push([8]);
+    push(Uint8Array.from(lzwBytes(fr.idx, 8)));
+    push([0]);
+  }
+  push([0x3B]);
+  let n = 0;
+  for (const c of chunks) n += c.length;
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
+}
+function hexToRgb(h) {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+function blends(a, b, n) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    out.push(a.map((v, k) => Math.round(v + (b[k] - v) * t)));
+  }
+  return out;
+}
+const PALETTE = [];
+(function buildPalette() {
+  const base = ["#F4F1EA","#FFFcf8","#EFECE4","#1F2328","#5B6169","#FFFFFF","#E7E2D8","#5C6B73",
+    "#1E4D32","#7CC47F","#F4F0E6","#C5C8CE","#7E868F","#1B5FA8","#E69F00","#F2C14E","#0072B2",
+    "#56B4E9","#009E73","#D55E00","#D7EFE0","#9EC3DE","#F0D48A","#00446A","#1A6F99","#00664B","#8A5F00","#E5F2E9"];
+  const cols = base.map(hexToRgb);
+  cols.push(...blends(hexToRgb("#F4F1EA"), hexToRgb("#1F2328"), 12));
+  cols.push(...blends(hexToRgb("#EFECE4"), hexToRgb("#1B5FA8"), 6));
+  cols.push(...blends(hexToRgb("#7CC47F"), hexToRgb("#1E4D32"), 4));
+  const seen = new Set();
+  for (const c of cols) {
+    const k = (c[0] << 16) | (c[1] << 8) | c[2];
+    if (seen.has(k) || PALETTE.length >= 256) continue;
+    seen.add(k);
+    PALETTE.push(c);
+  }
+})();
+const PAL_BYTES = new Uint8Array(768);
+PALETTE.forEach((c, i) => { PAL_BYTES[i * 3] = c[0]; PAL_BYTES[i * 3 + 1] = c[1]; PAL_BYTES[i * 3 + 2] = c[2]; });
+const LUT = new Uint8Array(32768);
+(function buildLut() {
+  for (let i = 0; i < 32768; i++) {
+    const r = (i >> 10) << 3, g = ((i >> 5) & 31) << 3, b = (i & 31) << 3;
+    let best = 0, bd = 1e18;
+    for (let p = 0; p < PALETTE.length; p++) {
+      const dr = r - PALETTE[p][0], dg = g - PALETTE[p][1], db = b - PALETTE[p][2];
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bd) { bd = d; best = p; }
+    }
+    LUT[i] = best;
+  }
+})();
+function quantize(imageData) {
+  const src = imageData.data;
+  const idx = new Uint8Array(src.length / 4);
+  for (let p = 0, i = 0; p < src.length; p += 4, i++) {
+    idx[i] = LUT[((src[p] >> 3) << 10) | ((src[p + 1] >> 3) << 5) | (src[p + 2] >> 3)];
+  }
+  return idx;
+}
+async function exportPNG() {
+  const run = current();
+  if (!run) return;
+  const frame = run.frames[run.frame];
+  const model = metricsModel(run, frame);
+  const canvas = await composePoster(run, frame, model, 2);
+  const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+  downloadBlob(blob, `${run.name || "fow"}_frame${run.frame}.png`);
+}
+async function exportGIF() {
+  const run = current();
+  if (!run || state.encoding) return;
+  stopPlay();
+  state.encoding = true;
+  $("gif").disabled = true;
+  const msg = $("gifmsg");
+  try {
+    const packed = [];
+    const scratch = document.createElement("canvas");
+    scratch.width = 1400;
+    scratch.height = 800;
+    const sctx = scratch.getContext("2d", {willReadFrequently: true});
+    for (let i = 0; i < run.frames.length; i++) {
+      msg.textContent = `Encoding GIF ${i + 1}/${run.frames.length}…`;
+      const frame = run.frames[i];
+      const poster = await composePoster(run, frame, metricsModel(run, frame), 1);
+      sctx.clearRect(0, 0, 1400, 800);
+      sctx.drawImage(poster, 0, 0);
+      packed.push({
+        idx: quantize(sctx.getImageData(0, 0, 1400, 800)),
+        delay: Math.max(2, Math.round(frameMs(frame) / 10)),
+      });
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    msg.textContent = "Compressing…";
+    await new Promise((r) => setTimeout(r, 0));
+    const bytes = encodeGif(1400, 800, packed, PAL_BYTES);
+    downloadBlob(new Blob([bytes], {type: "image/gif"}), `${run.name || "fow"}.gif`);
+    msg.textContent = "GIF ready.";
+  } catch (err) {
+    msg.textContent = "GIF failed: " + err.message;
+  } finally {
+    state.encoding = false;
+    $("gif").disabled = !current();
+  }
+}
+
+function addRun(data, name) {
+  validate(data);
+  const run = prepare(data, name);
+  run._audit = audit(run);
+  const i = state.runs.findIndex((r) => r.name === name);
+  if (i >= 0) state.runs[i] = run;
+  else state.runs.push(run);
+  state.active = i >= 0 ? i : state.runs.length - 1;
+}
+async function loadFiles(files) {
+  const errs = [];
+  let added = 0;
+  for (const f of files) {
+    try {
+      addRun(JSON.parse(await f.text()), f.name.replace(/\.json$/i, ""));
+      added++;
+    } catch (e) {
+      errs.push(`${esc(f.name)}: ${esc(e.message)}`);
+    }
+  }
+  $("err").innerHTML = errs.join(" ");
+  if (added) { stopPlay(); render(); }
+}
+
+$("pick").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", () => {
+  const files = [...$("file").files];
+  $("file").value = "";
+  if (files.length) loadFiles(files);
+});
+$("clear").addEventListener("click", () => { stopPlay(); state.runs = []; state.active = 0; render(); });
+$("table-wrap").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-i]");
+  if (!tr) return;
+  stopPlay();
+  state.active = Number(tr.dataset.i);
+  render();
+});
+$("legend").addEventListener("change", (e) => {
+  if (e.target.id === "tog-iso") state.isolated = e.target.checked;
+  if (e.target.id === "tog-opt") state.compare = e.target.checked;
+  const run = current();
+  if (!run) return;
+  const frame = run.frames[run.frame];
+  fillMap($("map"), run, frame);
+});
+$("play").addEventListener("click", play);
+$("back").addEventListener("click", () => step(-1));
+$("fwd").addEventListener("click", () => step(1));
+$("png").addEventListener("click", () => exportPNG().catch((e) => { $("gifmsg").textContent = e.message; }));
+$("gif").addEventListener("click", exportGIF);
+$("scrub").addEventListener("input", () => {
+  const run = current();
+  if (!run) return;
+  stopPlay();
+  run.frame = Number($("scrub").value);
+  render();
+});
+for (const s of [0.5, 1, 2, 4]) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.speed = String(s);
+  b.textContent = s + "×";
+  b.setAttribute("aria-pressed", String(s === 1));
+  b.addEventListener("click", () => { state.speed = s; render(); });
+  $("speeds").appendChild(b);
+}
+window.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" && e.target.type === "text") return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+  else if (e.key === " ") { e.preventDefault(); play(); }
+});
+window.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drag"); });
+window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  document.body.classList.remove("drag");
+  if (e.dataTransfer && e.dataTransfer.files.length) loadFiles(e.dataTransfer.files);
+});
+const map = $("map");
+map.addEventListener("mousemove", (e) => {
+  const run = current();
+  const hit = e.target.closest && e.target.closest("[data-id]");
+  const tip = $("tip");
+  if (!run || !hit) { tip.hidden = true; return; }
+  const cell = run.byId.get(Number(hit.getAttribute("data-id")));
+  if (!cell) { tip.hidden = true; return; }
+  tip.hidden = false;
+  tip.innerHTML = tipHTML(run, run.frames[run.frame], cell);
+  const box = $("mapwrap").getBoundingClientRect();
+  let x = e.clientX - box.left + 14;
+  let y = e.clientY - box.top + 14;
+  if (x > box.width - 270) x = e.clientX - box.left - 270;
+  if (y > box.height - 200) y = Math.max(8, e.clientY - box.top - 200);
+  tip.style.left = x + "px";
+  tip.style.top = y + "px";
+});
+map.addEventListener("mouseleave", () => { $("tip").hidden = true; });
+render();
+</script>
+</body>
+</html>
