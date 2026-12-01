@@ -23,6 +23,7 @@ The organisers' data used for this update (official `meta.json` for small and me
 | LNCC run | not started (needs LNCC access through VPN and JupyterHub) | |
 | Ket vs QLM (myQLM, not LNCC) vs Qiskit, small/medium/large | done on the OLP [measured] | section 3c, `results/OLP_SUMMARY.md` |
 | Per-shot comparison of every method on large (8 real chunks) | done [measured] | section 3d, `results/LARGE_COMPARE.md` |
+| Ket's classical solver `ket.qulib.simulated_annealing` as baseline | tuned on small/medium [measured]; large running | `scripts/ket_sa.py`, `results/ket_sa_*.csv` |
 
 ## 2. New material folded in today
 
