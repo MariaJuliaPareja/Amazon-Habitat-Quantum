@@ -1,7 +1,11 @@
 import json
 import numpy as np
 import pandas as pd
-import pennylane as qml
+from qiskit import QuantumCircuit, transpile
+from qiskit.circuit import ParameterVector
+from qiskit.circuit.library import PauliEvolutionGate
+from qiskit.quantum_info import SparsePauliOp
+from qiskit_aer import AerSimulator
 
 
 class HabitatProtectionQUBO:
@@ -148,7 +152,7 @@ class HabitatProtectionQUBO:
         Q = 0.5 * (Q + Q.T)
         return Q, const
 
-    def to_ising_hamiltonian(self) -> tuple[qml.Hamiltonian, float]:
+    def to_ising_hamiltonian(self) -> tuple[SparsePauliOp, float]:
         """
         Converte a matriz QUBO no Hamiltoniano de Ising H_C = sum h_m Z_m + sum J_{mn} Z_m Z_n + offset.
         Mapeamento: q_m = (1 - Z_m) / 2.
@@ -171,21 +175,12 @@ class HabitatProtectionQUBO:
                 h[k] -= 0.25 * q_mk
                 J[m, k] += 0.25 * q_mk
 
-        coeffs = []
-        obs = []
+        # termo ("Z", [m], h_m) atua no qubit m; ("ZZ", [m, k], J_mk) nos qubits m e k
+        terms = [("Z", [m], float(h[m])) for m in range(n) if abs(h[m]) > 1e-12]
+        terms += [("ZZ", [m, k], float(J[m, k])) for m in range(n) for k in range(m + 1, n)
+                  if abs(J[m, k]) > 1e-12]
 
-        for m in range(n):
-            if abs(h[m]) > 1e-12:
-                coeffs.append(float(h[m]))
-                obs.append(qml.PauliZ(m))
-
-        for m in range(n):
-            for k in range(m + 1, n):
-                if abs(J[m, k]) > 1e-12:
-                    coeffs.append(float(J[m, k]))
-                    obs.append(qml.PauliZ(m) @ qml.PauliZ(k))
-
-        H_cost = qml.Hamiltonian(coeffs, obs)
+        H_cost = SparsePauliOp.from_sparse_list(terms, num_qubits=n)
         return H_cost, offset
 
     def evaluate_classical_energy(self, bitstrings: np.ndarray, hard_penalty: float = 50.0) -> np.ndarray:
@@ -207,36 +202,42 @@ class HabitatProtectionQUBO:
 
 
 # ==============================================================================
-# Exemplo de uso: Circuito Variacional (QAOA) + Função Custo CVaR em PennyLane
+# Exemplo de uso: Circuito Variacional (QAOA) + Função Custo CVaR em Qiskit
 # ==============================================================================
+def make_qaoa_sampler(H_cost: SparsePauliOp, n_qubits: int, n_layers: int, shots: int,
+                      seed: int | None = None):
+    """QAOA em Qiskit: |+>^n, depois por camada exp(-i gamma H_C) e exp(-i beta sum X).
+    Retorna f(params) -> amostras [shots, n_qubits], coluna i = qubit i."""
+    gammas = ParameterVector("gamma", n_layers)
+    betas = ParameterVector("beta", n_layers)
+    H_mixer = SparsePauliOp.from_sparse_list([("X", [i], 1.0) for i in range(n_qubits)],
+                                             num_qubits=n_qubits)
+    qc = QuantumCircuit(n_qubits)
+    qc.h(range(n_qubits))
+    for layer in range(n_layers):
+        qc.append(PauliEvolutionGate(H_cost, time=gammas[layer]), range(n_qubits))
+        qc.append(PauliEvolutionGate(H_mixer, time=betas[layer]), range(n_qubits))
+    qc.measure_all()
+    sim = AerSimulator(seed_simulator=seed)
+    tqc = transpile(qc, sim)
+
+    def qaoa_circuit(params):
+        bound = tqc.assign_parameters({gammas: list(params[:n_layers]),
+                                       betas: list(params[n_layers:])})
+        memory = sim.run(bound, shots=shots, memory=True).result().get_memory()
+        # Qiskit escreve o qubit 0 à direita: inverter para coluna i = qubit i
+        return np.array([[int(b) for b in reversed(m)] for m in memory], dtype=float)
+
+    return qaoa_circuit
+
+
 def build_cvar_qaoa_cost(problem: HabitatProtectionQUBO, n_layers: int = 2, eta: float = 0.2, shots: int = 1000):
     """
     Retorna a função custo CVaR-eta pronta para ser minimizada por um otimizador clássico
     (ex: scipy.optimize.minimize(..., method='COBYLA')).
     """
     H_cost, _ = problem.to_ising_hamiltonian()
-    H_mixer = qml.Hamiltonian(
-        [1.0] * problem.n_qubits,
-        [qml.PauliX(i) for i in range(problem.n_qubits)],
-    )
-
-    dev = qml.device("default.qubit", wires=problem.n_qubits, shots=shots)
-
-    @qml.qnode(dev)
-    def qaoa_circuit(params):
-        gammas = params[:n_layers]
-        betas = params[n_layers:]
-
-        # Estado inicial de superposição uniforme |+>^{\otimes n}
-        for w in range(problem.n_qubits):
-            qml.Hadamard(wires=w)
-
-        # Camadas alternadas de Custo e Mixer
-        for layer in range(n_layers):
-            qml.ApproxTimeEvolution(H_cost, gammas[layer], 1)
-            qml.ApproxTimeEvolution(H_mixer, betas[layer], 1)
-
-        return qml.sample(wires=range(problem.n_qubits))
+    qaoa_circuit = make_qaoa_sampler(H_cost, problem.n_qubits, n_layers, shots)
 
     def cvar_cost_fn(params: np.ndarray) -> float:
         samples = np.asarray(qaoa_circuit(params), dtype=float)
@@ -271,7 +272,7 @@ if __name__ == "__main__":
     qubo_model = HabitatProtectionQUBO(sample_cells, sample_meta, n_slack_bits=3)
     H_C, offset = qubo_model.to_ising_hamiltonian()
     print(f"Total de qubits: {qubo_model.n_qubits} ({qubo_model.n_free} livres + {qubo_model.n_slack_bits} slack)")
-    print(f"Termos de Pauli no Hamiltoniano: {len(H_C.ops)}")
+    print(f"Termos de Pauli no Hamiltoniano: {len(H_C)}")
 
     cost_fn, _ = build_cvar_qaoa_cost(qubo_model, n_layers=2, eta=0.2, shots=500)
     init_params = np.random.uniform(0, np.pi, size=4)

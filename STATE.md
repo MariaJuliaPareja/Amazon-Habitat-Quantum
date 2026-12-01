@@ -29,13 +29,13 @@ The organisers' data used for this update (official `meta.json` for small and me
 
 - `src/bf_dcqo.py` and `tests/test_bf_dcqo.py`: the loose copies sent today are byte-identical to
   the ones in the zip snapshot.
-- `reference/gemini_pennylane_qubo_cvar.py`: Gemini-written alternative, kept as reference, not
-  wired in. What it does: coverage `alpha (a.x - 1)^2 - beta a.x`, connectivity `gamma`, budget
-  either with 5 slack qubits (equality `c~.x + s = 1`, slack step 1/31 of B) or as
-  `lambda (c~.x - 0.95)^2` without slack; CVaR-QAOA in **PennyLane**. I checked its QUBO and Ising
-  algebra by hand: correct [derived]. Caveats: PennyLane, not Ket; 5 slack qubits take medium from
-  20 to 25 qubits (16 MB to 0.5 GB statevector); CVaR-QAOA in Ket already exists in the toolkit
-  (`run_qaoa(..., cvar_alpha=...)`).
+- `reference/qiskit_qubo_cvar.py`: Gemini-written alternative QUBO with CVaR-QAOA, kept as
+  reference, not wired in (ported to Qiskit on 2026-12-01; the project no longer uses the
+  other framework). Coverage `alpha (a.x - 1)^2 - beta a.x`, connectivity `gamma`, budget with
+  5 slack qubits (equality `c~.x + s = 1`, slack step 1/31 of B) or `lambda (c~.x - 0.95)^2`
+  without slack. QUBO and Ising algebra checked [derived]; Qiskit port: Ising energies equal
+  the QUBO to 2e-15 and sampled bit order matches the exact state [measured]. Caveat: 5 slack
+  qubits take medium from 20 to 25 qubits (16 MB to 0.5 GB statevector).
 - `hackathon_challenges.pdf`, Ch4 (pp. 16-19) and judging (pp. 20-21). Points that steer the work:
   "Nobody expects a quantum speedup here"; judged on formulation, solution quality, "how often your
   circuit returns good plans within budget" and how the method scales; medium is "where you can tell
