@@ -1,6 +1,6 @@
 tier,chunk_row,seed,solver,encoding,A_or_mu,qubits,steps,T0,runs,p_opt,p_near,p_feas,sec_per_run,wall_seconds
-medium,,0,"Ket SA [lagrange, default]",lagrange,1.584893,20,1146,1000.0,56,0.0,0.625,0.9285714285714286,4.77,22.8
-medium,,0,"Ket SA [lagrange, tuned, 20 sweeps]",lagrange,1.584893,20,400,2.039256,56,0.0,0.7142857142857143,1.0,1.83,10.8
-medium,,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.584893,20,2000,2.039256,56,0.0,0.7678571428571429,0.9464285714285714,8.14,36.2
+medium,,0,"Ket SA [lagrange, default]",lagrange,1.584893,20,1146,1000.0,56,0.0,0.0,0.9285714285714286,4.77,22.8
+medium,,0,"Ket SA [lagrange, tuned, 20 sweeps]",lagrange,1.584893,20,400,2.039256,56,0.0,0.0,1.0,1.83,10.8
+medium,,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.584893,20,2000,2.039256,56,0.0,0.0,0.9464285714285714,8.14,36.2
 medium,,0,"Ket SA [slack, tuned, 100 sweeps]",slack,19952.62315,30,3000,49725.731634,56,0.0,0.0,0.9642857142857143,27.32,113.3
 medium,,0,"Ket SA [slack, tuned, 300 sweeps]",slack,19952.62315,30,9000,49725.731634,56,0.0,0.0,0.9642857142857143,80.18,328.3

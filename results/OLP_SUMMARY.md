@@ -1,6 +1,6 @@
 # OLP run: Ket vs QLM (myQLM) vs Qiskit, BF-DCQO and SA on Ch4
 
-Written automatically 2026-12-01 00:22 UTC from the OLP run results. QLM is Eviden's myQLM (CLinalg simulator) on the OLP, not Qaptiva at LNCC. All quantum runs are classical state-vector simulations. Same circuit (qhack.bfdcqo.trotter_terms) and same loop (qhack.bfdcqo.bf_loop) on every backend.
+Written automatically 2026-12-01 18:10 UTC from the OLP run results. QLM is Eviden's myQLM (CLinalg simulator) on the OLP, not Qaptiva at LNCC. All quantum runs are classical state-vector simulations. Same circuit (qhack.bfdcqo.trotter_terms) and same loop (qhack.bfdcqo.bf_loop) on every backend.
 
 ## 1. Same circuit on three simulators (time per BF-DCQO state, fidelity vs Ket)
 
@@ -17,14 +17,14 @@ Lowest fidelity vs Ket: 0.9999997201
 
 | tier | solver | p_opt | p_near | p_feas | seconds |
 |---|---|---|---|---|---|
-| medium | BF-DCQO [ket] | 3.92e-04 | 1.23e-01 | 3.63e-01 | 104.7 |
-| medium | BF-DCQO [qiskit] | 3.16e-04 | 1.23e-01 | 3.63e-01 | 56.9 |
-| medium | BF-DCQO [qlm] | 3.16e-04 | 1.23e-01 | 3.63e-01 | 208.2 |
-| medium | SA, budget enforced (10k restarts) | 7.90e-03 | 1.87e-02 | 1.00e+00 | 0.5 |
-| small | BF-DCQO [ket] | 1.05e-03 | 3.34e-01 | 4.78e-01 | 1.7 |
-| small | BF-DCQO [qiskit] | 1.05e-03 | 3.34e-01 | 4.78e-01 | 1.6 |
-| small | BF-DCQO [qlm] | 1.05e-03 | 3.34e-01 | 4.78e-01 | 8.1 |
-| small | SA, budget enforced (10k restarts) | 5.38e-02 | 7.34e-02 | 1.00e+00 | 0.1 |
+| medium | BF-DCQO [ket] | 3.92e-04 | 3.92e-04 | 3.63e-01 | 104.7 |
+| medium | BF-DCQO [qiskit] | 3.16e-04 | 3.16e-04 | 3.63e-01 | 56.9 |
+| medium | BF-DCQO [qlm] | 3.16e-04 | 3.16e-04 | 3.63e-01 | 208.2 |
+| medium | SA, budget enforced (10k restarts) | 7.90e-03 | 7.90e-03 | 1.00e+00 | 0.5 |
+| small | BF-DCQO [ket] | 1.05e-03 | 1.05e-03 | 4.78e-01 | 1.7 |
+| small | BF-DCQO [qiskit] | 1.05e-03 | 1.05e-03 | 4.78e-01 | 1.6 |
+| small | BF-DCQO [qlm] | 1.05e-03 | 1.05e-03 | 4.78e-01 | 8.1 |
+| small | SA, budget enforced (10k restarts) | 5.38e-02 | 5.38e-02 | 1.00e+00 | 0.1 |
 
 ## 3. Large (200): Fog of War with toolkit BF-DCQO chunks per backend
 

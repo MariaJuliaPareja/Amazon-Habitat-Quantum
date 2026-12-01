@@ -60,8 +60,7 @@ def main():
             B = f * inst.B * c.sum() / inst.c.sum()
             feas = X @ c <= B + 1e-9
             kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
-            opt = float(e0[kstar])
-            near = feas & (e0 <= opt + C.NEAR_TOL * abs(opt))
+            near = b.near_mask(inst, e0, feas)
             mus = C.geomspace(C.MU_GRID_SMALL_MEDIUM)
             mu = next((float(m) for m in mus if feas[np.argmin(e0 + m * (X @ c) / B)]),
                       float(mus[-1]))
