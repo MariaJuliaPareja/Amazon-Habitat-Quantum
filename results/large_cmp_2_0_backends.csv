@@ -1,0 +1,2 @@
+tier,chunk_row,k,seed,solver,p_opt,p_near,p_feas,circuit_evals,cnot_per_circuit,seconds,duality_gap
+large,2,20,0,BF-DCQO toolkit [qlm],8.073209719856084e-05,0.0002190284302937964,0.9638126117603183,10,1520,170.8,True

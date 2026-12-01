@@ -1,0 +1,8 @@
+chunk row 1: k=20 couplings=190 k_opt=12 n_near=2 mu=0.322 penalty-min-feasible=True duality_gap=True
+  BF-DCQO toolkit [qlm]              p_opt 4.25e-03 p_near 1.91e-01 p_feas 0.87 evals 10 cnot 1520 174.2s
+chunk row 3: k=20 couplings=190 k_opt=10 n_near=2 mu=2 penalty-min-feasible=True duality_gap=True
+  BF-DCQO toolkit [qlm]              p_opt 7.51e-05 p_near 1.35e-04 p_feas 0.98 evals 10 cnot 1520 167.4s
+chunk row 5: k=20 couplings=190 k_opt=9 n_near=4 mu=1.4 penalty-min-feasible=True duality_gap=True
+  BF-DCQO toolkit [qlm]              p_opt 1.01e-02 p_near 1.23e-02 p_feas 0.68 evals 10 cnot 1520 178.8s
+chunk row 8: k=20 couplings=190 k_opt=8 n_near=2 mu=1.4 penalty-min-feasible=True duality_gap=True
+  BF-DCQO toolkit [qlm]              p_opt 2.86e-02 p_near 3.03e-02 p_feas 0.86 evals 10 cnot 1520 171.0s

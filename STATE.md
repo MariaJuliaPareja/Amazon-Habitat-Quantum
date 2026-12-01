@@ -22,6 +22,7 @@ The organisers' data used for this update (official `meta.json` for small and me
 | Greedy, SA (dwave-samplers), D-Wave QPU, D-Wave hybrid CQM | not started (`src/greedy.py` etc. named in README, do not exist) | |
 | LNCC run | not started (needs LNCC access through VPN and JupyterHub) | |
 | Ket vs QLM (myQLM, not LNCC) vs Qiskit, small/medium/large | done on the OLP [measured] | section 3c, `results/OLP_SUMMARY.md` |
+| Per-shot comparison of every method on large (8 real chunks) | done [measured] | section 3d, `results/LARGE_COMPARE.md` |
 
 ## 2. New material folded in today
 
@@ -164,6 +165,53 @@ Results [measured, OLP, 2 threads per job]:
   BF-DCQO on the laptop (-1.819), its null model (-1.830) and global SA (-1.860), with only two
   runs per backend and a large run-to-run spread. [measured; the cause is not isolated: it differs
   from the project solver in schedule, warm start and bias update, see section 4]
+
+## 3d. Large: per-shot comparison on real Fog-of-War chunks (2026-12-01)
+
+The small/medium per-shot study, repeated on the large map. The whole map cannot be enumerated, so
+the unit is a chunk: 20 cells with the rest of the plan fixed, exactly what a chunk solver sees.
+Chunks come from the exact-chunk Fog-of-War run (24 chunks, H = -1.87385, same as section 3b);
+each was enumerated (2^20 plans) for its exact optimum. Studied: the 7 chunks that change the plan
+plus the first converged chunk. P(within 1 %) uses 1 % of the whole-map H. Seed 0, one run per
+chunk and method; Ket and Qiskit on the laptop (8 jobs in parallel), QLM = myQLM on the OLP.
+Script `scripts/large_compare.py`, summary `results/LARGE_COMPARE.md`. [measured]
+
+Median over the 7 chunks that change the plan (means are dominated by one easy chunk, row 1):
+
+| method | P(opt) | P(within 1 %) | P(budget) | two-qubit gates |
+|---|---|---|---|---|
+| uniform random | 9.5e-7 | 1.9e-6 | 0.36 (mean) | 0 |
+| **SA, budget as hard constraint** | 2.2e-3 | **4.5e-3** | 1.00 | 0 |
+| **BF-DCQO toolkit, 10 iterations pooled** | **2.6e-3** | 2.6e-3 | 0.84 | 1,520 |
+| BF-DCQO toolkit, last iteration | 3.3e-5 | 3.3e-5 | 0.98 | 1,520 |
+| digitized annealing, 50 steps | 1.9e-3 | 1.9e-3 | 0.82 | 19,000 |
+| CVaR-QAOA p = 3 | 1.1e-3 | 1.8e-3 | 0.74 | 1,140 |
+| QAOA p = 3 | 1.0e-3 | 1.6e-3 | 0.80 | 1,140 |
+| null model (project loop, no circuit) | 3.8e-4 | 5.8e-4 | 0.54 | 0 |
+| FALQON 30 layers | 1.4e-4 | 3.7e-4 | 0.62 | 11,400 |
+| warm-start QAOA p = 1 | 1.5e-4 | 3.0e-4 | 0.82 | 380 |
+| BF-DCQO project (warm, 6 x 4000) | 1.3e-4 | 1.3e-4 | 0.96 | |
+| XY-QAOA p = 2 at k = k_opt | 1e-4 | 1e-4 | 0.2-0.3 | 920 |
+| RQAOA (one answer) | 0 | 0 | | 380 |
+
+Reading:
+- SA with the budget enforced has the highest median P(within 1 %) and is the best method on 4 of
+  7 chunks (the others: BF-DCQO last iteration on the easy chunk, QAOA p = 3 on one, digitized
+  annealing on one). Toolkit BF-DCQO pooled has the highest median P(optimum) of all methods
+  (2.6e-3 vs SA 2.2e-3) and the best median of the quantum methods on both metrics, but no single
+  method wins every chunk. SA here is 30 sweeps, not tuned, and an SA sample costs microseconds.
+- The medium result "last iteration puts 85 % of shots within 1 %" does not carry over: on large
+  chunks the last iteration concentrates on a non-optimal plan (median 3e-5), except on the one
+  easy chunk (0.92). The pooled 10 iterations are what work.
+- The project BF-DCQO (the one inside the large Fog-of-War runs) is worse per shot than its own
+  null model (median 1.3e-4 vs 5.8e-4) and returns no near-optimal shot on 3 of 7 chunks. Its large
+  H (section 3b) comes from keeping the warm-start plan and the chunk loop, not from its samples.
+- Ket, Qiskit and QLM give identical distributions on all 8 chunks (time per chunk: Qiskit 42 s,
+  Ket 205 s, both on the laptop under 8 parallel jobs; QLM 169 s on the OLP, so not comparable).
+- Duality gap on 8 of 8 chunks (no Lagrangian price makes the constrained optimum the penalty
+  minimum); the unbalanced penalty's minimum is the optimum on 0 of 8. The budget encoding is
+  still the bottleneck.
+- FALQON needed 7.5 h per chunk under the parallel load and is the weakest quantum method but one.
 
 ## 4. Two BF-DCQO implementations exist
 
