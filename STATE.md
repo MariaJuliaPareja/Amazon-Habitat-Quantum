@@ -1,6 +1,6 @@
 # Project state: Amazon Habitat Quantum (Challenge 4)
 
-Updated 2026-11-30 by Kevin (branch `kevin`). Tags: [measured] from a script or log in this repo,
+Updated 2026-12-01 by Kevin (branch `kevin`). Tags: [measured] from a script or log in this repo,
 [derived] worked out, [inferred], [assumed], [unverified] not re-run here.
 
 The organisers' data used for this update (official `meta.json` for small and medium, and
@@ -48,7 +48,7 @@ Ket SA, null model on; FALQON, classical SA, quantum annealing, other quantum me
 | LNCC run | not started (needs LNCC access through VPN and JupyterHub) | |
 | Ket vs QLM (myQLM, not LNCC) vs Qiskit, small/medium/large | done on the OLP [measured] | section 3c, `results/OLP_SUMMARY.md` |
 | Per-shot comparison of every method on large (8 real chunks) | done [measured] | section 3d, `results/LARGE_COMPARE.md` |
-| Ket's classical solver `ket.qulib.simulated_annealing` as baseline | tuned on small/medium [measured]; large running | `scripts/ket_sa.py`, `results/ket_sa_*.csv` |
+| Ket's classical solver `ket.qulib.simulated_annealing` as baseline | done on small, medium, large chunks and large Fog of War [measured]; all 200 cells at once not run | `scripts/ket_sa.py`, `results/ket_sa_*.csv`, section 3f |
 
 ## 2. New material folded in today
 
@@ -260,6 +260,47 @@ cells) cannot be enumerated.
 
     python -I scripts/eigen_spectrum.py <conserv_parent> <data>
 
+## 3f. Large lattice: all whole-map results (2026-12-01) [measured]
+
+200 free cells, beta = gamma = 0.05, area capped. H of the final plan, lower is better. All rows
+except the whole-map SA are the Fog-of-War loop with the named chunk solver.
+
+| solver | runs | H mean | best | worst | cells | budget used | seconds per run | file |
+|---|---|---|---|---|---|---|---|---|
+| SA on the whole map, budget enforced | 5 | -1.860 | **-1.888** | -1.777 | 18-19 | 99.1-100 % | 3 | `large_benchmark.csv` |
+| exact chunks (reference, deterministic) | 1 | -1.874 | -1.874 | -1.874 | 18 | 99.1 % | 26 | `large_benchmark.csv` |
+| null model (no circuit) | 5 | -1.830 | -1.874 | -1.773 | 18 | 99.1-99.9 % | 4 | `large_benchmark.csv` |
+| BF-DCQO project | 5 | -1.819 | -1.874 | -1.773 | 18 | 99.1-99.9 % | 448 | `large_benchmark.csv` |
+| BF-DCQO toolkit (Ket, Qiskit, QLM; OLP) | 6 | -1.749 | -1.807 | -1.697 | 18 | 98.9-99.8 % | 820-4,344 | `olp_large.csv` |
+| Ket SA, tuned, 14 runs per chunk | 2 | -1.449 | -1.449 | -1.449 | 17 | 91.8 % | 872-963 | `ket_sa_large_fow.csv` |
+
+Notes:
+- The 6 toolkit runs are 2 per backend; Qiskit and QLM give identical plans, so they are not 6
+  independent runs.
+- Ket SA gave the same plan in both runs: 17 cells, forest 59 %, flooded forest 90 %, wetland 92 %,
+  grassland 110 % of target, no isolated block.
+- A later single run of BF-DCQO project (`results/selected_plans.csv`) gave -1.716, below the worst
+  of the five above. Not reproducible (Ket's sampler is unseeded); cause not investigated.
+- The cells of one plan each for exact chunks, Ket SA and BF-DCQO project are in
+  `results/selected_cells.csv`. The global SA plan is not saved.
+
+**Ket SA per chunk** (`ket_sa_large_chunks.csv`, 56 runs per chunk, price encoding). Rows 0-5 and 7
+change the plan; row 8 is already converged.
+
+| chunk row | 0 | 1 | 2 | 3 | 4 | 5 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| price mu | 2.66 | 0.32 | 2.15 | 1.82 | 1.42 | 1.51 | 1.52 | 1.36 |
+| P(optimum) | 0 | 0.018 | 0 | 0 | 0 | 0 | 0 | 0 |
+| P(within 1 %) | 0 | 0.91 | 0 | 0 | 0 | 0 | 0 | 0 |
+| P(within budget) | 1.00 | 0.96 | 1.00 | 0.98 | 1.00 | 1.00 | 0.98 | 1.00 |
+
+With 56 runs, probabilities below about 0.02 show as 0. The per-shot comparison of the other methods
+on the same chunks is in section 3d.
+
+[derived, not tested] The unbalanced penalty used by both BF-DCQO chunk solvers
+(`-l1 g + l2 g^2`, `g` = unspent budget in mean cell costs, `l1/l2` = 9) is lowest at `g = 4.5`, so
+it favours leaving budget unspent. Final plans still spend about 99 % through the fill pass.
+
 ## 4. Two BF-DCQO implementations exist
 
 Kevin's `qhack` toolkit (`qhack/bfdcqo.py`, Ket and QLM backends, tested and reviewed; the toolkit
@@ -293,6 +334,12 @@ and `large/meta.json` were already committed on `feat/fog-of-war-bf-dcqo`; this 
 touch them. To reproduce, copy `small/meta.json` and `medium/meta.json` from
 `challenge_4_habitat_protection/data/amazon/` into `data/amazon/` and run `src/prepare_data.py`
 on each instance.
+
+Known fault (found 2026-12-01, not yet fixed):
+- Small and medium "P(within 1 %)" takes 1 % of the benchmark energy `(H - 4)/2`, not of H. In H
+  units the tolerance is 0.039 (small) and 0.046 (medium), against 0.0014 and 0.0060 for 1 % of H.
+  Under 1 % of H only the optimum counts [measured]. Do not quote those columns. P(optimum) is not
+  affected; the large-chunk figures use H units.
 
 Work not started:
 - Greedy, SA, D-Wave QPU and hybrid CQM baselines (README lists files that do not exist yet).
