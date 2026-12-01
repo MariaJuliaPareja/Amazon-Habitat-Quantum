@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
 from pathlib import Path
 
@@ -11,8 +12,17 @@ R = Path(__file__).resolve().parents[1] / "results"
 
 
 def read(name):
+    """Read a result CSV whose later rows may carry extra columns (olp_backends.append writes the
+    header of the first row only; BF-DCQO rows add last_iter_p_near after the SA rows)."""
     p = R / name
-    return pd.read_csv(p, keep_default_na=False) if p.exists() else None
+    if not p.exists():
+        return None
+    rows = list(csv.reader(p.open(newline="")))
+    head, body = rows[0], rows[1:]
+    width = max(len(r) for r in body) if body else len(head)
+    extra = {"olp_solve.csv": ["last_iter_p_near"]}.get(name, [])
+    head = head + (extra + [f"extra_{k}" for k in range(width)])[: width - len(head)]
+    return pd.DataFrame([r + [""] * (width - len(r)) for r in body], columns=head)
 
 
 def md(df):
@@ -26,7 +36,8 @@ def md(df):
 
 out = ["# OLP run: Ket vs QLM (myQLM) vs Qiskit, BF-DCQO and SA on Ch4",
        "",
-       f"Written automatically {dt.datetime.now(dt.UTC):%Y-%m-%d %H:%M} UTC on the OLP. "
+       f"Written automatically {dt.datetime.now(dt.UTC):%Y-%m-%d %H:%M} UTC from the OLP run "
+       "results. "
        "QLM is Eviden's myQLM (CLinalg simulator) on the OLP, not Qaptiva at LNCC. All quantum "
        "runs are classical state-vector simulations. Same circuit (qhack.bfdcqo.trotter_terms) "
        "and same loop (qhack.bfdcqo.bf_loop) on every backend.",
@@ -50,6 +61,7 @@ if s is not None:
     g = (s.groupby(["tier", "solver"])[["p_opt", "p_near", "p_feas", "seconds"]].mean()
          .reset_index())
     g[["p_opt", "p_near", "p_feas"]] = g[["p_opt", "p_near", "p_feas"]].map(lambda v: f"{v:.2e}")
+    g["seconds"] = g["seconds"].round(1)
     out += [md(g), ""]
 else:
     out += ["_no rows yet_", ""]
