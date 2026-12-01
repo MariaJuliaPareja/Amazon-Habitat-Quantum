@@ -62,8 +62,13 @@
   tr[data-i] { cursor: pointer; }
   tr.active td { background: #E7F0F8; }
   tr.active td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
-  #main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
-  #stage { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  #main {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+  #stage { min-height: 0; min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-column: 1; grid-row: 1; }
   #maphead {
     display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
     padding: 8px 14px 4px;
@@ -76,7 +81,7 @@
   }
   .pill strong { display: block; font-size: 16px; }
   .pill span { display: block; color: var(--muted); font-size: 13px; }
-  #mapwrap { position: relative; min-height: 280px; margin: 0 10px; overflow: hidden; }
+  #mapwrap { position: relative; min-height: 0; margin: 0 10px; overflow: hidden; }
   #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--map); border-radius: 12px; }
   #empty {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -91,8 +96,14 @@
   }
   #tip b { font-size: 14px; }
   #legend {
-    display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center;
-    padding: 6px 14px 2px; font-size: 13px;
+    grid-column: 1 / -1; grid-row: 2;
+    display: flex; align-items: flex-start; min-width: 0;
+    padding: 4px 14px 2px; overflow: hidden;
+    font-size: 13px; line-height: 1.2;
+  }
+  #legend .legend-row {
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 10px;
+    width: max-content; transform-origin: left top; white-space: nowrap;
   }
   .chip { display: inline-flex; align-items: center; gap: 6px; }
   .sw { width: 16px; height: 16px; border-radius: 4px; display: inline-block; box-sizing: border-box; }
@@ -108,13 +119,18 @@
   .sw.minus { background: var(--minus); }
   .sw.star { background: #F2C14E; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 100%, 50% 75%, 21% 100%, 32% 57%, 2% 35%, 39% 35%); border-radius: 0; }
   .sw.iso { background: transparent; border: 2px dashed var(--minus); }
-  .sw.ours { background: var(--amber); clip-path: polygon(50% 0, 100% 100%, 0 100%); border-radius: 0; }
-  .sw.opt { background: var(--blue); transform: rotate(45deg); border-radius: 2px; }
+  .sw.ours { background: var(--amber); clip-path: polygon(50% 8%, 92% 92%, 8% 92%); border-radius: 0; }
+  .sw.opt { background: transparent; position: relative; }
+  .sw.opt::before {
+    content: ""; position: absolute; left: 3px; top: 3px; width: 10px; height: 10px;
+    background: #0072B2; transform: rotate(45deg);
+  }
+  .sw.excl { background: #B7B1A8; }
   #legend label { display: inline-flex; gap: 6px; align-items: center; font-weight: 650; }
   #timeline {
-    position: sticky; bottom: 0; z-index: 4;
+    grid-column: 1 / -1; grid-row: 3; z-index: 4;
     padding: 4px 14px 10px; background: var(--paper);
-    box-shadow: 0 -8px 16px rgba(244, 241, 234, 0.95);
+    border-top: 1px solid var(--line);
   }
   #transport { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   #counter { font-variant-numeric: tabular-nums; min-width: 11em; }
@@ -146,9 +162,11 @@
     width: 14px; height: 26px; background: var(--ink); border: 2px solid white; border-radius: 4px;
   }
   #metrics {
+    grid-column: 2; grid-row: 1; min-height: 0; min-width: 0;
     background: var(--card); border-left: 1px solid var(--line); overflow: auto;
     padding: 12px 14px 20px;
   }
+  .solver-name { font-size: 22px; font-weight: 750; line-height: 1.15; }
   .sec { margin: 0 0 14px; }
   .sec h2 {
     margin: 0 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
@@ -204,9 +222,83 @@
   .bnote { color: var(--muted); font-size: 14px; line-height: 1.4; margin: 6px 0 0; }
   .bchart { width: 100%; height: auto; display: block; }
   #bench-run { min-height: 36px; margin-left: 6px; }
+  #data-strip {
+    display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center;
+    padding: 8px 16px; background: #E7E4DB; border-bottom: 1px solid var(--line);
+    max-height: 18vh; overflow: auto; flex: 0 1 auto; min-height: 0;
+  }
+  #top { min-height: 0; overflow: auto; }
+  #data-strip[hidden] { display: none; }
+  #data-strip .data-head {
+    font-size: 12px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  }
+  .data-file {
+    display: inline-flex; align-items: center; gap: 5px;
+    border: 1px solid #C9C3B8; border-radius: 999px; padding: 2px 8px; background: white;
+    font-variant-numeric: tabular-nums;
+  }
+  .data-file .data-st { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .data-file.loaded { box-shadow: inset 3px 0 0 #0072B2; }
+  .data-file.missing { color: var(--muted); background: transparent; }
+  .data-file.missing .data-mark { color: var(--minus); }
+  .data-file.loaded .data-mark { color: #0072B2; }
+  #data-note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; }
+  #brand-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  html, body, #app { overflow: hidden; }
+  body.present #data-strip,
+  body.present #loader,
+  body.present #table-wrap,
+  body.present #honesty,
+  body.present #tabs,
+  body.present #brand-sub,
+  body.present #frame-sub,
+  body.present #png,
+  body.present #gif,
+  body.present #gifmsg,
+  body.present .present-hide { display: none !important; }
+  body.present #top { grid-template-columns: 1fr; padding: 6px 16px; }
+  body.present h1 { font-size: clamp(24px, 3vh, 36px); }
+  body.present #main {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+  body.present #metrics {
+    grid-column: 2; grid-row: 1; overflow: hidden;
+    padding: 8px 14px 8px;
+    font-size: clamp(15px, 1.8vh, 22px);
+  }
+  body.present #legend { grid-column: 1 / -1; grid-row: 2; font-size: clamp(14px, 1.8vh, 20px); }
+  body.present #timeline { grid-column: 1 / -1; grid-row: 3; }
+  body.present .sw { width: 18px; height: 18px; }
+  body.present .bignum { font-size: clamp(40px, 6vh, 76px); }
+  body.present .gapline { font-size: clamp(18px, 2.6vh, 36px); margin-top: 0; }
+  body.present .sec { margin-bottom: 6px; }
+  body.present .sec h2 { font-size: clamp(12px, 1.5vh, 16px); margin-bottom: 1px; }
+  body.present .solver-name { font-size: clamp(22px, 3vh, 40px); }
+  body.present .fine { font-size: clamp(13px, 1.5vh, 18px); }
+  body.present .badge { font-size: clamp(14px, 1.8vh, 20px); }
+  body.present .hab { margin-bottom: 2px; }
+  body.present .hab .name, body.present .hab-top { font-size: clamp(16px, 2.1vh, 26px); }
+  body.present .track { height: clamp(12px, 1.7vh, 24px); margin: 2px 0; }
+  body.present .capmark::after { top: auto; bottom: -16px; font-size: 12px; }
+  body.present #frame-label { font-size: clamp(26px, 3.4vh, 42px); }
+  body.present #top { overflow: hidden; }
+  body.present #maphead { align-items: center; }
+  body.present .pill { max-width: 48%; }
+  body.present .pill strong { font-size: clamp(18px, 2.4vh, 30px); }
+  body.present .pill span { display: none; }
+  body.present #transport { flex-wrap: nowrap; }
+  body.present #transport button,
+  body.present #present { font-size: clamp(16px, 1.9vh, 22px); min-height: 42px; }
+  body.present #counter { font-size: clamp(16px, 2vh, 24px); }
+  body.present #bands span { font-size: 13px; }
+  body.present #mapwrap { min-height: 0; }
   @media (max-width: 1100px) {
-    #main { grid-template-columns: 1fr; grid-template-rows: minmax(480px, 58vh) auto; }
-    #metrics { border-left: 0; border-top: 1px solid var(--line); max-height: none; }
+    #main { grid-template-columns: 1fr; grid-template-rows: minmax(240px, 46vh) auto auto auto; }
+    #stage { grid-row: 1; }
+    #metrics { grid-column: 1; grid-row: 2; border-left: 0; border-top: 1px solid var(--line); max-height: none; }
+    #legend { grid-row: 3; }
+    #timeline { grid-row: 4; }
     #top { grid-template-columns: 1fr; }
     #loader { justify-content: flex-start; }
   }
@@ -214,9 +306,17 @@
 </head>
 <body>
 <div id="app">
+  <div id="data-strip" hidden>
+    <span class="data-head">Data</span>
+    <div id="data-files"></div>
+    <p id="data-note"></p>
+  </div>
   <header id="top">
     <div id="brand">
-      <h1>Fog of war</h1>
+      <div id="brand-row">
+        <h1>Fog of war</h1>
+        <button id="present" type="button" aria-pressed="false" title="Presentation (P)">Presentation</button>
+      </div>
       <p id="brand-sub">Habitat selection, one chunk at a time.</p>
       <div id="tabs" role="tablist">
         <button id="tab-walk" type="button" role="tab" aria-pressed="true">Step through</button>
@@ -247,25 +347,25 @@
         <div id="tip" hidden></div>
         <div id="empty">Drop a fog-of-war JSON here.<br>python src/fog_of_war_demo.py data/amazon/large --export results/fow_exact_0.json</div>
       </div>
-      <div id="legend"></div>
-      <div id="timeline">
-        <div id="transport">
-          <button id="back" type="button" title="Step back (Left)">←</button>
-          <button id="play" class="primary" type="button" title="Play or pause (Space)">Play</button>
-          <button id="fwd" type="button" title="Step forward (Right)">→</button>
-          <span id="counter"></span>
-          <span id="speeds" role="group" aria-label="Playback speed"></span>
-          <button id="png" type="button">PNG</button>
-          <button id="gif" type="button">GIF</button>
-          <span id="gifmsg"></span>
-        </div>
-        <div id="scrubwrap">
-          <div id="bands"></div>
-          <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Frame">
-        </div>
-      </div>
     </div>
     <aside id="metrics"></aside>
+    <div id="legend"></div>
+    <div id="timeline">
+      <div id="transport">
+        <button id="back" type="button" title="Step back (Left)">←</button>
+        <button id="play" class="primary" type="button" title="Play or pause (Space)">Play</button>
+        <button id="fwd" type="button" title="Step forward (Right)">→</button>
+        <span id="counter"></span>
+        <span id="speeds" role="group" aria-label="Playback speed"></span>
+        <button id="png" type="button">PNG</button>
+        <button id="gif" type="button">GIF</button>
+        <span id="gifmsg"></span>
+      </div>
+      <div id="scrubwrap">
+        <div id="bands"></div>
+        <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Frame">
+      </div>
+    </div>
   </div>
   <div id="bench" hidden></div>
 </div>
@@ -281,9 +381,19 @@ const num1 = new Intl.NumberFormat("en-GB", {minimumFractionDigits: 1, maximumFr
 function emptySources() {
   return {classical: null, classicalName: "", benchmark: [], cmp: [], chunks: null, chunksName: "", md: null, mdName: ""};
 }
+const EXPECTED = [
+  "classical_large.json",
+  "fow_exact_0.json",
+  "fow_null_0.json",
+  "fow_bfdcqo_0.json",
+  "large_benchmark.csv",
+  "large_chunks.csv",
+  "LARGE_COMPARE.md",
+];
 const state = {
-  runs: [], active: 0, compare: false, isolated: false, speed: 1, playing: false, timer: null,
-  tab: "walk", sources: emptySources(),
+  runs: [], active: 0, compare: true, isolated: false, speed: 1, playing: false, timer: null,
+  tab: "walk", present: false, demoSet: false, sources: emptySources(),
+  manifest: null, fileStatus: {}, dataNote: "",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -531,17 +641,66 @@ function gapStory(run, selected) {
   }
   return {lead, items, tail};
 }
+function classicalNumber(group, key) {
+  const c = state.sources.classical;
+  if (!c) return null;
+  const v = key == null ? c[group] : (c[group] && c[group][key]);
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+function certifiedH() { return classicalNumber("optimum"); }
+function optimumCells() {
+  const c = state.sources.classical;
+  if (c && Array.isArray(c.optimum_cells) && c.optimum_cells.length) return c.optimum_cells.map(Number);
+  for (const run of state.runs) {
+    const ids = run.reference && run.reference.optimum_cells;
+    if (Array.isArray(ids) && ids.length) return ids.map(Number);
+  }
+  return null;
+}
+function optimumCellsLabel() {
+  const c = state.sources.classical;
+  if (c && Array.isArray(c.optimum_cells) && c.optimum_cells.length) return 'classical_large.json field "optimum_cells"';
+  for (const run of state.runs) {
+    const ids = run.reference && run.reference.optimum_cells;
+    if (Array.isArray(ids) && ids.length) return run.name + ' reference.optimum_cells';
+  }
+  return 'classical_large.json field "optimum_cells"';
+}
+function optimumCellsWhy() {
+  if (optimumCells()) return "";
+  const c = state.sources.classical;
+  if (!c || !Array.isArray(c.optimum_cells)) return 'classical_large.json field "optimum_cells" is missing.';
+  if (!c.optimum_cells.length) return 'classical_large.json field "optimum_cells" is empty.';
+  return "";
+}
+function optimumIdSet(run) {
+  const ids = optimumCells();
+  if (!ids || !run) return null;
+  if (ids.some((id) => !run.byId.has(id))) return null;
+  return new Set(ids);
+}
+function optimumCompareWhy(run) {
+  const why = optimumCellsWhy();
+  if (why) return why;
+  if (!run) return 'A fog-of-war export is missing, so the certified cells cannot be drawn.';
+  if (optimumCells().some((id) => !run.byId.has(id))) return optimumCellsLabel() + " has ids that are not on this map.";
+  return "";
+}
+const MISS_OPT = 'classical_large.json field "optimum" is missing.';
+const MISS_SA_HARD = 'classical_large.json field "sa_hard.best" is missing.';
+const MISS_SA_QUBO = 'classical_large.json field "sa_qubo.best" is missing.';
 function metricsModel(run, frame) {
   const selected = frame.plan.selected || [];
   const cov = coverageOf(run, selected);
   const spent = spentOf(run, selected);
   const B = run.instance.budget;
   const H = frame.plan.H;
-  const Hstar = run.reference.H_star;
-  const gap = (H - Hstar) / Math.abs(Hstar) * 100;
+  const Hstar = certifiedH();
+  const gap = Hstar == null ? null : (H - Hstar) / Math.abs(Hstar) * 100;
   return {
     selected, cov, spent, B, left: B - spent, H, Hstar,
-    sa: typeof run.reference.sa_best === "number" ? run.reference.sa_best : null,
+    saHard: classicalNumber("sa_hard", "best"),
+    saQubo: classicalNumber("sa_qubo", "best"),
     gap, conn: connectivity(run, selected), why: gapStory(run, selected),
     solver: frame.solver, satisfied: spent <= B + 0.01,
     cap: frame.cap, kind: frame.kind, phase: frame.phase, wall: frame.wall,
@@ -591,7 +750,7 @@ function scene(run, frame) {
   const tabu = new Set(frame.showTabu ? frame.tabu : []);
   const added = new Set(frame.showChange ? frame.added : []);
   const removed = new Set(frame.showChange ? frame.removed : []);
-  const opt = state.compare ? run.optSet : null;
+  const opt = state.compare ? optimumIdSet(run) : null;
   const iso = new Set(state.isolated ? connectivity(run, frame.plan.selected || []).cells : []);
   return run.instance.cells.map((c) => {
     let kind = "fog";
@@ -677,8 +836,10 @@ function fillMap(svg, run, frame) {
 function chartSVG(run, model) {
   const W = 400, Ht = 168, L = 46, R = 8, T = 10, B = 22;
   const ys = run.series;
-  const marks = [{v: model.Hstar, name: "H*", dash: ""}];
-  if (model.sa != null) marks.push({v: model.sa, name: "SA", dash: "4 3"});
+  const marks = [];
+  if (model.Hstar != null) marks.push({v: model.Hstar, name: "H*", dash: "", amber: false});
+  if (model.saHard != null) marks.push({v: model.saHard, name: "SA hard", dash: "4 3", amber: true});
+  if (model.saQubo != null) marks.push({v: model.saQubo, name: "SA QUBO", dash: "1 2", amber: true});
   let lo = Math.min(...ys, ...marks.map((m) => m.v));
   let hi = Math.max(...ys, ...marks.map((m) => m.v));
   const pad = (hi - lo) * 0.08 || 0.05;
@@ -700,8 +861,8 @@ function chartSVG(run, model) {
     let yy = Y(m.v);
     for (const u of used) if (Math.abs(u - yy) < 12) yy = u + 12;
     used.push(yy);
-    markSvg += `<line x1="${L}" y1="${Y(m.v).toFixed(1)}" x2="${W - R}" y2="${Y(m.v).toFixed(1)}" stroke="${m.name === "SA" ? "#8A5A00" : "#1F2328"}" stroke-dasharray="${m.dash}" stroke-width="${m.name === "SA" ? 1.5 : 1.5}"/>`;
-    markSvg += `<text x="${W - R}" y="${yy.toFixed(1)}" text-anchor="end" font-size="11" fill="${m.name === "SA" ? "#8A5A00" : "#1F2328"}">${m.name} ${fmtH(m.v, m.name === "H*" ? 6 : 4)}</text>`;
+    markSvg += `<line x1="${L}" y1="${Y(m.v).toFixed(1)}" x2="${W - R}" y2="${Y(m.v).toFixed(1)}" stroke="${m.amber ? "#8A5A00" : "#1F2328"}" stroke-dasharray="${m.dash}" stroke-width="1.5"/>`;
+    markSvg += `<text x="${W - R}" y="${yy.toFixed(1)}" text-anchor="end" font-size="11" fill="${m.amber ? "#8A5A00" : "#1F2328"}">${m.name} ${fmtH(m.v, 6)}</text>`;
   }
   const cx = X(Math.max(0, Math.min(ys.length - 1, model.cursor)));
   const cy = Y(ys[Math.max(0, Math.min(ys.length - 1, model.cursor))]);
@@ -731,7 +892,7 @@ function paintMetrics(run, model) {
     const slug = h.id === "flooded_forest" ? "flooded" : h.id === "grassland" ? "grass" : h.id;
     return `<div class="hab">
       <div class="hab-top"><span class="name">${h.label}</span><span>${(100 * c.pct).toFixed(1)}%</span></div>
-      <div class="fine">${money(c.already)} already + ${money(c.added)} by us · target ${money(c.target)} ha</div>
+      <div class="fine present-hide">${money(c.already)} already + ${money(c.added)} by us · target ${money(c.target)} ha</div>
       <div class="track" aria-hidden="true">
         <div class="seg" style="left:0;width:${alreadyW}%;background:${h.dark}"></div>
         <div class="seg added ${slug}" style="left:${alreadyW}%;width:${addedW}%;background:${h.color}"></div>
@@ -750,16 +911,17 @@ function paintMetrics(run, model) {
   $("metrics").innerHTML = `
     <section class="sec">
       <h2>Solver</h2>
-      <div style="font-size:22px;font-weight:750">${esc(solverLabel(model.solver))}</div>
+      <div class="solver-name">${esc(solverLabel(model.solver))}</div>
       <div class="fine">${esc(solverNote(model.solver))}</div>
     </section>
     <section class="sec">
       <h2>Objective · lower is better</h2>
       <div class="bignum">${fmtH(model.H)}</div>
-      <div class="gapline">gap to optimum: ${model.gap.toFixed(2)}%</div>
-      <div class="fine">Against certified optimum H* = ${fmtH(model.Hstar, 6)} (MILP), not against SA${model.sa == null ? ". SA best was not in the reference file." : " best " + fmtH(model.sa) + "."}</div>
-      ${chartSVG(run, model)}
-      <div class="fine">Solid line H* · ${model.sa == null ? "no SA line" : "dashed line SA"} · dot is this frame</div>
+      <div class="gapline">${model.gap == null ? esc(MISS_OPT) : `gap to optimum: ${model.gap.toFixed(2)}%`}</div>
+      <div class="fine present-hide">${model.Hstar == null ? esc(MISS_OPT) : `Against certified optimum H* = ${fmtH(model.Hstar, 6)} from field "optimum", not against SA.`}</div>
+      <div class="fine present-hide">${model.saHard == null ? esc(MISS_SA_HARD) : `sa_hard.best ${fmtH(model.saHard, 6)}.`} ${model.saQubo == null ? esc(MISS_SA_QUBO) : `sa_qubo.best ${fmtH(model.saQubo, 6)}.`}</div>
+      <div class="present-hide">${chartSVG(run, model)}</div>
+      <div class="fine present-hide">${model.Hstar == null ? esc(MISS_OPT) : "Solid line H*"} · ${model.saHard == null ? esc(MISS_SA_HARD) : "dashed line SA hard"} · ${model.saQubo == null ? esc(MISS_SA_QUBO) : "dashed line SA QUBO"} · dot is this frame</div>
     </section>
     <section class="sec">
       <h2>Budget — hard constraint</h2>
@@ -772,14 +934,14 @@ function paintMetrics(run, model) {
         <div class="seg spent" style="width:${spentW}%"></div>
         ${capLeft == null ? "" : `<i class="capmark" style="left:${capLeft}%"></i>`}
       </div>
-      <div class="fine">${capCaption(model)}</div>
+      <div class="fine present-hide">${capCaption(model)}</div>
     </section>
     <section class="sec">
       <h2>Targets — soft goals</h2>
-      <div class="fine">Already protected, plus what this plan adds, against each target. The mark is 100%. Past the mark is overshoot. Not all four can be met.</div>
+      <div class="fine present-hide">Already protected, plus what this plan adds, against each target. The mark is 100%. Past the mark is overshoot. Not all four can be met.</div>
       ${habs}
     </section>
-    <section class="sec">
+    <section class="sec present-hide">
       <h2>Why not every target is met</h2>
       <div id="why">
         ${why.lead.map((p) => `<p>${esc(p)}</p>`).join("")}
@@ -787,7 +949,7 @@ function paintMetrics(run, model) {
         <p>${esc(why.tail)}</p>
       </div>
     </section>
-    <section class="sec">
+    <section class="sec present-hide">
       <h2>Connectivity</h2>
       <div><b>${model.conn.n}</b> cells selected</div>
       <div><b>${model.conn.touching}</b> ${model.conn.touching === 1 ? "block touches" : "blocks touch"} a reserve</div>
@@ -797,24 +959,48 @@ function paintMetrics(run, model) {
     </section>`;
 }
 function paintLegend(run) {
-  const optOff = !run.optSet;
-  $("legend").innerHTML = `
-    <span class="chip"><i class="sw prot"></i>Already protected</span>
-    <span class="chip"><i class="sw sel"></i>Selected by us</span>
-    <span class="chip"><i class="sw vis"></i>Visible, free</span>
-    <span class="chip"><i class="sw fog"></i>Fog</span>
-    <span class="chip"><i class="sw chunk"></i>Active chunk</span>
-    <span class="chip"><i class="sw swap"></i>Swap cell</span>
-    <span class="chip"><i class="sw tabu"></i>Tabu</span>
-    <span class="chip"><i class="sw star"></i>Seed</span>
-    <span class="chip"><i class="sw plus"></i>Added</span>
-    <span class="chip"><i class="sw minus"></i>Removed</span>
-    <span class="chip"><i class="sw iso"></i>Isolated block</span>
-    <span class="chip"><i class="sw ours"></i>In our plan, not in H*</span>
-    <span class="chip"><i class="sw opt"></i>In H*, not in our plan</span>
+  const optWhy = optimumCompareWhy(run);
+  const optOff = !!optWhy;
+  const hasExcluded = run.instance.cells.some((c) => c.status === "excluded");
+  const chips = [
+    ["prot", "Protected"],
+    ["sel", "Selected"],
+    ["vis", "Visible"],
+    ["fog", "Fog"],
+  ];
+  if (hasExcluded) chips.push(["excl", "Excluded"]);
+  chips.push(
+    ["chunk", "Chunk"],
+    ["swap", "Swap"],
+    ["tabu", "Tabu"],
+    ["star", "Seed"],
+    ["plus", "Added"],
+    ["minus", "Removed"],
+    ["iso", "Isolated"],
+    ["ours", "Ours only"],
+    ["opt", "H* only"],
+  );
+  $("legend").innerHTML = `<div class="legend-row">${chips.map(([k, t]) => `<span class="chip"><i class="sw ${k}"></i>${esc(t)}</span>`).join("")}
     <label><input id="tog-iso" type="checkbox" ${state.isolated ? "checked" : ""}> Isolated blocks</label>
-    <label title="${optOff ? "The reference file has H* but not the certified cell ids." : "Cells only in our plan, and cells only in H*."}"><input id="tog-opt" type="checkbox" ${state.compare ? "checked" : ""} ${optOff ? "disabled" : ""}> Compare with optimum</label>
-    ${optOff ? `<span class="fine">Certified plan cell ids are not in the reference file. Gap still uses H*.</span>` : ""}`;
+    <label title="${optOff ? esc(optWhy) : "Cells only in our plan, and cells only in H*."}"><input id="tog-opt" type="checkbox" ${state.compare && !optOff ? "checked" : ""} ${optOff ? "disabled" : ""}> Compare with optimum</label>
+    ${optOff ? `<span class="fine">${esc(optWhy)}</span>` : ""}</div>`;
+}
+function fitLegend() {
+  const box = $("legend");
+  const row = box && box.querySelector(".legend-row");
+  if (!row) return;
+  row.style.transform = "";
+  box.style.height = "";
+  const cs = getComputedStyle(box);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const avail = box.clientWidth - padX;
+  const need = row.scrollWidth;
+  if (avail > 0 && need > avail + 1) {
+    const s = avail / need;
+    row.style.transform = `scale(${s})`;
+    box.style.height = Math.ceil(row.offsetHeight * s + padY) + "px";
+  }
 }
 function paintTimeline(run) {
   const frames = run.frames;
@@ -840,11 +1026,12 @@ function paintTable() {
     const last = run.steps[run.steps.length - 1] || run.initial;
     const spent = spentOf(run, last.selected || []);
     const B = run.instance.budget;
-    const gap = (last.H - run.reference.H_star) / Math.abs(run.reference.H_star) * 100;
+    const Hstar = certifiedH();
+    const gap = Hstar == null ? null : (last.H - Hstar) / Math.abs(Hstar) * 100;
     const cov = coverageOf(run, last.selected || []);
     return `<tr data-i="${i}" class="${i === state.active ? "active" : ""}">
       <td>${esc(run.name)}</td><td>${esc(solverLabel(run.solver))}</td>
-      <td>${fmtH(last.H)}</td><td>${gap.toFixed(2)}%</td><td>${(100 * spent / B).toFixed(1)}%</td>
+      <td>${fmtH(last.H)}</td><td>${gap == null ? esc(MISS_OPT) : gap.toFixed(2) + "%"}</td><td>${(100 * spent / B).toFixed(1)}%</td>
       ${HABS.map((h) => `<td>${cov[h.id] ? (100 * cov[h.id].pct).toFixed(0) + "%" : "—"}</td>`).join("")}
     </tr>`;
   }).join("");
@@ -874,6 +1061,7 @@ function render() {
   $("scrub").disabled = idle;
   $("main").hidden = state.tab !== "walk";
   $("bench").hidden = state.tab !== "bench";
+  paintDataStrip();
   paintTable();
   if (state.tab === "bench") renderBench();
   if (idle) {
@@ -898,6 +1086,7 @@ function render() {
   document.querySelectorAll("#speeds button").forEach((b) => {
     b.setAttribute("aria-pressed", String(Number(b.dataset.speed) === state.speed));
   });
+  requestAnimationFrame(fitLegend);
 }
 function stopPlay() {
   state.playing = false;
@@ -946,8 +1135,9 @@ function tipHTML(run, frame, cell) {
     const d = deltaOf(run, frame.plan, cell.id);
     lines.push(d == null ? "Δ not in this file" : `ΔH if flipped: ${fmtDelta(d)} <span class="fine">(negative lowers H)</span>`);
   }
-  if (run.optSet) lines.push(run.optSet.has(cell.id) ? "In the certified optimum" : "Not in the certified optimum");
-  else lines.push("Certified plan not in the reference file");
+  const optIds = optimumIdSet(run);
+  if (optIds) lines.push(optIds.has(cell.id) ? "In the certified optimum" : "Not in the certified optimum");
+  else lines.push(esc(optimumCompareWhy(run)));
   const flags = [];
   if (frame.showSeed && frame.seed === cell.id) flags.push("seed");
   if (frame.showChunk && (frame.chunk || []).includes(cell.id)) flags.push("in this chunk");
@@ -1056,9 +1246,9 @@ async function composePoster(run, frame, model, scale) {
   ctx.fillText(fmtH(model.H), x, y + 10);
   y += 36;
   ctx.font = "700 20px system-ui, sans-serif";
-  ctx.fillText(`gap to optimum: ${model.gap.toFixed(2)}%`, x, y);
+  ctx.fillText(model.gap == null ? MISS_OPT : `gap to optimum: ${model.gap.toFixed(2)}%`, x, y);
   y += 20;
-  paragraph(`Against certified optimum H* = ${fmtH(model.Hstar, 6)} (MILP), not against SA.`, "14px system-ui, sans-serif", "#5B6169", 17);
+  paragraph(model.Hstar == null ? MISS_OPT : `Against certified optimum H* = ${fmtH(model.Hstar, 6)} from field "optimum", not against SA.`, "14px system-ui, sans-serif", "#5B6169", 17);
   y += 6;
   heading("Budget — hard constraint");
   ctx.fillStyle = "#1F2328";
@@ -1339,6 +1529,609 @@ async function exportGIF() {
   }
 }
 
+function benchHasAny() {
+  const s = state.sources;
+  return !!(s.classical || s.benchmark.length || s.cmp.length || s.chunks || s.md);
+}
+function asBool(v) {
+  const s = String(v).trim().toLowerCase();
+  return s === "true" || s === "1" || s === "yes";
+}
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+function median(xs) {
+  const a = xs.filter((x) => Number.isFinite(x)).sort((p, q) => p - q);
+  if (!a.length) return null;
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+function sampleSd(xs) {
+  if (xs.length < 2) return 0;
+  const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const v = xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (xs.length - 1);
+  return Math.sqrt(v);
+}
+function sci(x) {
+  if (!Number.isFinite(x)) return "—";
+  if (x === 0) return "0";
+  const [m, exp] = x.toExponential(2).split("e");
+  const sup = String(Number(exp)).replace("-", "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+  return m + "×10" + sup;
+}
+function singleNote(n, seed) {
+  if (n !== 1) return "";
+  return seed == null || seed === "" ? "single run" : `seed ${seed}, single run`;
+}
+function gapOf(H, Hstar) {
+  return (H - Hstar) / Math.abs(Hstar);
+}
+function parseCSV(text) {
+  const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter((l) => l.length);
+  if (!lines.length) return [];
+  const split = (line) => {
+    const out = [];
+    let cur = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (q) {
+        if (c === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i++; }
+          else q = false;
+        } else cur += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out;
+  };
+  const head = split(lines[0]).map((h) => h.trim());
+  return lines.slice(1).map((line) => {
+    const cells = split(line);
+    const o = {};
+    head.forEach((h, i) => { o[h] = cells[i] == null ? "" : cells[i]; });
+    return o;
+  });
+}
+function finalOf(run) {
+  const s = run.steps[run.steps.length - 1];
+  return {
+    H: s ? s.H : run.initial.H,
+    selected: (s && s.selected) || [],
+    spent: s && s.budget_spent != null ? s.budget_spent : null,
+  };
+}
+function isEmptyNull(run) {
+  const f = finalOf(run);
+  return run.solver === "null" && (f.H >= 0 || f.selected.length === 0);
+}
+function takeHs(solver) {
+  const bySeed = new Map();
+  let clash = "";
+  for (const row of state.sources.benchmark) {
+    if (String(row.solver) !== solver) continue;
+    const H = num(row.H);
+    if (H == null) continue;
+    bySeed.set(String(row.run), {H, seed: row.run});
+  }
+  for (const run of state.runs) {
+    if (solverKey(run.solver) !== solver) continue;
+    if (solver === "null" && isEmptyNull(run)) continue;
+    const seed = run.seed == null ? run.name : String(run.seed);
+    const H = finalOf(run).H;
+    const prev = bySeed.get(String(seed));
+    if (prev && Math.abs(prev.H - H) > 1e-3) clash = `Seed ${seed} differs between the table and ${run.name}; the table value is used.`;
+    else bySeed.set(String(seed), {H, seed});
+  }
+  const rows = [...bySeed.values()];
+  if (!rows.length) return null;
+  const values = rows.map((r) => r.H);
+  const n = values.length;
+  return {
+    mean: values.reduce((a, b) => a + b, 0) / n,
+    sd: sampleSd(values),
+    n,
+    seed: n === 1 ? rows[0].seed : null,
+    clash,
+  };
+}
+function classicalSeries() {
+  const c = state.sources.classical;
+  const out = {};
+  if (!c) return out;
+  if (c.greedy && num(c.greedy.E) != null) out.greedy = {mean: num(c.greedy.E), sd: 0, n: 1, seed: null};
+  if (c.sa_hard && num(c.sa_hard.mean) != null) {
+    const n = num(c.sa_hard.seeds) || 1;
+    out.sa_hard = {mean: num(c.sa_hard.mean), sd: num(c.sa_hard.std) || 0, n, seed: n === 1 ? 0 : null};
+  }
+  if (c.sa_qubo && num(c.sa_qubo.mean) != null) {
+    const n = num(c.sa_qubo.seeds) || 1;
+    out.sa_qubo = {mean: num(c.sa_qubo.mean), sd: num(c.sa_qubo.std) || 0, n, seed: n === 1 ? 0 : null};
+  }
+  return out;
+}
+function gapSeries() {
+  const Hstar = certifiedH();
+  const fromFile = classicalSeries();
+  const exact = takeHs("exact");
+  const nil = takeHs("null");
+  const bf = takeHs("bfdcqo");
+  const order = [
+    ["greedy", "Greedy", fromFile.greedy],
+    ["sa_hard", "SA, hard budget", fromFile.sa_hard],
+    ["sa_qubo", "SA, penalised QUBO", fromFile.sa_qubo],
+    ["exact", "Fog of War + exact chunks", exact],
+    ["null", "Null model (same loop, no circuit)", nil],
+    ["bfdcqo", "Fog of War + BF-DCQO", bf],
+  ];
+  const present = [];
+  const missing = [];
+  const notes = [];
+  for (const [id, label, s] of order) {
+    if (!s) missing.push(label);
+    else present.push({id, label, ...s});
+  }
+  for (const s of [exact, nil, bf]) if (s && s.clash) notes.push(s.clash);
+  const emptyNulls = state.runs.filter(isEmptyNull);
+  if (emptyNulls.length) {
+    notes.push(emptyNulls.map((r) => r.name).join(", ") + " leaves the plan empty. That is not the circuit-removed null model, so it is not on this chart.");
+  }
+  return {Hstar, present, missing, notes};
+}
+function relabelSolver(name, chunkRow) {
+  const chunks = state.sources.chunks;
+  if (!chunks) return name;
+  const row = chunks.find((r) => String(r.row) === String(chunkRow));
+  if (!row || num(row.k_opt) == null) return name;
+  const k0 = num(row.k_opt);
+  if (name.includes(" sweep k=")) return name.split(" sweep k=")[0] + " sweep k_opt-1..k_opt+1";
+  const at = name.lastIndexOf(" k=");
+  if (at < 0) return name;
+  const d = Number(name.slice(at + 3)) - k0;
+  if (!Number.isFinite(d)) return name;
+  return name.slice(0, at) + " k=k_opt" + (d === 0 ? "" : (d > 0 ? "+" + d : String(d)));
+}
+function dedupeCmp(rows) {
+  const m = new Map();
+  for (const r of rows) m.set(`${r.chunk_row}|${r.solver}|${r.seed}`, r);
+  return [...m.values()];
+}
+function focusShots(rows) {
+  const chunks = state.sources.chunks;
+  if (chunks && chunks.some((r) => asBool(r.selected))) {
+    const moving = new Set(chunks.filter((r) => asBool(r.selected) && !asBool(r.opt_is_x0)).map((r) => String(r.row)));
+    const sub = rows.filter((r) => moving.has(String(r.chunk_row)));
+    if (sub.length) return {rows: sub, note: `Median over ${moving.size} chunks that change the plan (large_chunks.csv: selected, and the current plan is not already the chunk optimum).`};
+  }
+  const ks = rows.map((r) => num(r.k)).filter((k) => k != null);
+  if (!ks.length) return {rows, note: "Median over every loaded comparison row."};
+  const count = new Map();
+  ks.forEach((k) => count.set(k, (count.get(k) || 0) + 1));
+  let mode = ks[0], best = 0;
+  for (const [k, n] of count) if (n > best) { mode = k; best = n; }
+  const sub = rows.filter((r) => num(r.k) === mode);
+  return {rows: sub.length ? sub : rows, note: `Median over every loaded chunk with ${mode} cells. Which of those chunks change the plan is in large_chunks.csv, which is not loaded.`};
+}
+function parseMdShots(text) {
+  const lines = text.split(/\n/);
+  let title = "", header = null, rows = [], sections = [];
+  const flush = () => {
+    if (header && rows.length) sections.push({title, header, rows});
+    header = null; rows = [];
+  };
+  for (const line of lines) {
+    if (line.startsWith("## ")) { flush(); title = line.slice(3).trim(); continue; }
+    if (line.startsWith("|")) {
+      const cells = line.split("|").slice(1, -1).map((s) => s.trim());
+      if (!cells.length || cells.every((c) => /^[-:\s]+$/.test(c))) continue;
+      if (!header) header = cells;
+      else rows.push(cells);
+    } else if (header) flush();
+  }
+  flush();
+  const sec = sections.find((s) => /change the plan/i.test(s.title)) || sections[0];
+  if (!sec) return null;
+  const idx = (name) => sec.header.findIndex((h) => h.toLowerCase().includes(name));
+  const iMethod = 0, iOptMed = idx("median"), iNear = sec.header.findIndex((h, i) => i > iOptMed && /median/i.test(h));
+  const iGates = sec.header.findIndex((h) => /gate/i.test(h));
+  const seed = (text.match(/Seed\s+(\d+)/) || [])[1];
+  return {
+    aggregated: true,
+    note: sec.title,
+    seedNote: seed != null ? `seed ${seed}, single run per chunk` : "",
+    methods: sec.rows.map((r) => ({
+      solver: r[iMethod],
+      p_opt: num(r[iOptMed]),
+      p_near: iNear >= 0 ? num(r[iNear]) : null,
+      cnot: iGates >= 0 && r[iGates] !== "" ? num(r[iGates]) : null,
+      seeds: seed != null ? [seed] : [],
+    })),
+  };
+}
+function shotMethods() {
+  if (state.sources.cmp.length) {
+    const raw = dedupeCmp(state.sources.cmp).map((r) => ({...r, solver: relabelSolver(r.solver, r.chunk_row)}));
+    const focus = focusShots(raw);
+    const groups = new Map();
+    for (const r of focus.rows) {
+      if (!groups.has(r.solver)) groups.set(r.solver, []);
+      groups.get(r.solver).push(r);
+    }
+    const methods = [...groups.entries()].map(([solver, rs]) => ({
+      solver,
+      p_opt: median(rs.map((r) => num(r.p_opt))),
+      p_near: median(rs.map((r) => num(r.p_near))),
+      cnot: median(rs.map((r) => num(r.cnot_per_circuit))),
+      seeds: [...new Set(rs.map((r) => String(r.seed)))],
+    }));
+    const seeds = [...new Set(focus.rows.map((r) => String(r.seed)))];
+    const seedNote = seeds.length === 1 ? `seed ${seeds[0]}, single run per chunk` : `${seeds.length} seeds`;
+    return {methods, note: focus.note, seedNote, source: "csv"};
+  }
+  if (state.sources.md) {
+    const parsed = parseMdShots(state.sources.md.text);
+    if (!parsed) return null;
+    return {methods: parsed.methods, note: parsed.note + ". Read from " + state.sources.mdName + " because the comparison CSVs are not loaded.", seedNote: parsed.seedNote, source: "md"};
+  }
+  return null;
+}
+function findMethod(methods, pred) {
+  return methods.find((m) => pred(m.solver));
+}
+function budgetStory() {
+  const parts = [];
+  let lag = null, unb = null;
+  if (state.sources.cmp.length) {
+    const rows = dedupeCmp(state.sources.cmp);
+    let use = rows;
+    let scope = "chunks in the loaded comparison tables";
+    const chunks = state.sources.chunks;
+    if (chunks && chunks.some((r) => asBool(r.selected))) {
+      const keep = new Set(chunks.filter((r) => asBool(r.selected)).map((r) => String(r.row)));
+      const sub = rows.filter((r) => keep.has(String(r.chunk_row)));
+      if (sub.length) { use = sub; scope = "selected chunks in large_chunks.csv"; }
+    }
+    const byChunk = new Map();
+    for (const r of use) if (!byChunk.has(String(r.chunk_row))) byChunk.set(String(r.chunk_row), asBool(r.duality_gap));
+    const n = byChunk.size;
+    const gapN = [...byChunk.values()].filter(Boolean).length;
+    lag = {equals: n - gapN, n, scope};
+  } else if (state.sources.md) {
+    const text = state.sources.md.text;
+    const m = text.match(/duality gap \(no mu makes the constrained optimum the penalty minimum\) on (\d+) of (\d+)/i);
+    if (m) lag = {equals: Number(m[2]) - Number(m[1]), n: Number(m[2]), scope: "the summary"};
+  }
+  if (state.sources.chunks && state.sources.chunks.some((r) => "unbalanced_penalty_min_is_opt" in r)) {
+    const sel = state.sources.chunks.some((r) => asBool(r.selected))
+      ? state.sources.chunks.filter((r) => asBool(r.selected))
+      : state.sources.chunks;
+    unb = {equals: sel.filter((r) => asBool(r.unbalanced_penalty_min_is_opt)).length, n: sel.length, scope: "large_chunks.csv"};
+  } else if (state.sources.md && !state.sources.cmp.length) {
+    const m = state.sources.md.text.match(/minimum is the constrained optimum on (\d+) of (\d+)/i);
+    if (m) unb = {equals: Number(m[1]), n: Number(m[2]), scope: state.sources.mdName};
+  } else if (state.sources.md && !unb) {
+    const m = state.sources.md.text.match(/minimum is the constrained optimum on (\d+) of (\d+)/i);
+    if (m) unb = {equals: Number(m[1]), n: Number(m[2]), scope: state.sources.mdName};
+  }
+  if (lag) {
+    parts.push(`Lagrangian penalty: the penalty minimum equals the constrained optimum on ${lag.equals} of ${lag.n} ${lag.scope}.`);
+  }
+  if (unb) {
+    parts.push(`Unbalanced penalty: its minimum equals the constrained optimum on ${unb.equals} of ${unb.n} (${unb.scope}).`);
+  }
+  if (!parts.length) return null;
+  const missed = [lag, unb].filter((x) => x && x.equals < x.n);
+  if (missed.length) {
+    parts.push("Where the count is short of the total, no penalty weight makes the constrained optimum the cheapest penalised plan, so the circuit is not solving the budgeted problem.");
+  } else {
+    parts.push("On every chunk counted here, the penalty minimum is the constrained optimum.");
+  }
+  return parts.join(" ");
+}
+function optimumPlanCoverage() {
+  const why = optimumCompareWhy(current());
+  const run = current();
+  const ids = optimumCells();
+  if (why || !run || !ids) return {cov: null, why: why || 'classical_large.json field "optimum_cells" is missing.'};
+  const cov = coverageOf(run, ids);
+  return {cov, budget: spentOf(run, ids) / run.instance.budget, why: ""};
+}
+const PATTERNS = [
+  {id: "solid", paint: ""},
+  {id: "hatch", paint: `<path d="M-1,1 l2,-2 M0,8 l8,-8 M7,9 l2,-2" stroke="#1F2328" stroke-width="1.2"/>`},
+  {id: "dots", paint: `<circle cx="2" cy="2" r="1.1" fill="#1F2328"/>`},
+  {id: "horiz", paint: `<path d="M0,2 H8 M0,6 H8" stroke="#1F2328" stroke-width="1.2"/>`},
+  {id: "vert", paint: `<path d="M2,0 V8 M6,0 V8" stroke="#1F2328" stroke-width="1.2"/>`},
+  {id: "cross", paint: `<path d="M0,0 L8,8 M8,0 L0,8" stroke="#1F2328" stroke-width="1.1"/>`},
+];
+const SERIES_COLOR = ["#0072B2", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#D55E00", "#5C6B73"];
+function patternDefs() {
+  return `<defs>${PATTERNS.map((p) => `<pattern id="pat-${p.id}" width="8" height="8" patternUnits="userSpaceOnUse">${p.paint}</pattern>`).join("")}</defs>`;
+}
+function gapChartSVG(pack) {
+  const rows = pack.present.map((s) => ({
+    ...s,
+    gap: 100 * gapOf(s.mean, pack.Hstar),
+    gapSd: 100 * (s.sd / Math.abs(pack.Hstar)),
+  }));
+  const lo = Math.min(0, ...rows.map((r) => r.gap - r.gapSd));
+  const hi = Math.max(0.5, ...rows.map((r) => r.gap + r.gapSd)) * 1.08;
+  const W = 980, lab = 300, right = 210, top = 16, rowH = 58;
+  const H = top + rows.length * rowH + 28;
+  const x0 = lab, x1 = W - right;
+  const X = (g) => x0 + (g - lo) / (hi - lo) * (x1 - x0);
+  let body = "";
+  rows.forEach((r, i) => {
+    const y = top + i * rowH;
+    const col = SERIES_COLOR[i % SERIES_COLOR.length];
+    const pat = PATTERNS[i % PATTERNS.length].id;
+    const xA = X(Math.min(0, r.gap)), xB = X(Math.max(0, r.gap));
+    const note = singleNote(r.n, r.seed);
+    body += `<text x="${lab - 10}" y="${y + 20}" text-anchor="end" font-size="15" font-weight="700" fill="#1F2328">${esc(r.label)}</text>`;
+    body += `<text x="${lab - 10}" y="${y + 38}" text-anchor="end" font-size="12" fill="#5B6169">n = ${r.n}${note ? " · " + esc(note) : ""}</text>`;
+    body += `<rect x="${Math.min(xA, xB)}" y="${y + 14}" width="${Math.max(2, Math.abs(xB - xA))}" height="18" fill="${col}" stroke="#1F2328" stroke-width="1"/>`;
+    if (pat !== "solid") body += `<rect x="${Math.min(xA, xB)}" y="${y + 14}" width="${Math.max(2, Math.abs(xB - xA))}" height="18" fill="url(#pat-${pat})"/>`;
+    if (r.n > 1 && r.gapSd > 0) {
+      const a = X(r.gap - r.gapSd), b = X(r.gap + r.gapSd), mid = y + 23;
+      body += `<line x1="${a}" y1="${mid}" x2="${b}" y2="${mid}" stroke="#1F2328" stroke-width="1.5"/>`;
+      body += `<line x1="${a}" y1="${mid - 6}" x2="${a}" y2="${mid + 6}" stroke="#1F2328" stroke-width="1.5"/>`;
+      body += `<line x1="${b}" y1="${mid - 6}" x2="${b}" y2="${mid + 6}" stroke="#1F2328" stroke-width="1.5"/>`;
+    }
+    body += `<text x="${x1 + 8}" y="${y + 22}" font-size="16" font-weight="700" fill="#1F2328">${r.gap.toFixed(2)}%</text>`;
+    body += `<text x="${x1 + 8}" y="${y + 40}" font-size="13" fill="#5B6169">H = ${fmtH(r.mean)}</text>`;
+  });
+  const zero = X(0);
+  body += `<line x1="${zero}" y1="${top}" x2="${zero}" y2="${H - 24}" stroke="#1F2328" stroke-width="1.5"/>`;
+  body += `<text x="${zero}" y="${H - 6}" text-anchor="middle" font-size="12" fill="#5B6169">0 · certified optimum</text>`;
+  const aria = rows.map((r) => `${r.label} ${r.gap.toFixed(2)} percent, n=${r.n}`).join("; ");
+  return `<svg class="bchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gap to the certified optimum. ${esc(aria)}">${patternDefs()}${body}</svg>`;
+}
+function scatterSVG(shot) {
+  const methods = shot.methods;
+  const refs = [];
+  const uni = findMethod(methods, (s) => s === "uniform random");
+  const sa = findMethod(methods, (s) => s === "SA restarts (hard budget)");
+  if (uni && uni.p_opt > 0) refs.push({name: "uniform random", y: uni.p_opt, dash: "2 3"});
+  if (sa && sa.p_opt > 0) refs.push({name: "SA, hard budget", y: sa.p_opt, dash: "7 4"});
+  const pts = methods.filter((m) => m.cnot > 0 && m.p_opt != null);
+  const zeros = pts.filter((m) => m.p_opt === 0);
+  const plotted = pts.filter((m) => m.p_opt > 0);
+  const noGates = methods.filter((m) => !(m.cnot > 0) && m.p_opt != null && !/uniform random|SA restarts|null model/i.test(m.solver) && m.cnot != null && m.cnot < 0);
+  if (!plotted.length && !refs.length) return `<p class="bmiss">not loaded</p>`;
+  const xs = plotted.map((p) => p.cnot);
+  const ys = [...plotted.map((p) => p.p_opt), ...refs.map((r) => r.y)].filter((v) => v > 0);
+  const xLo = Math.min(...xs) / 1.6, xHi = Math.max(...xs) * 1.5;
+  const yLo = Math.min(...ys) / 2.2, yHi = Math.max(...ys) * 1.8;
+  const W = 1100, Ht = 640, L = 78, R = 170, T = 18, B = 52;
+  const X = (v) => L + (Math.log10(v) - Math.log10(xLo)) / (Math.log10(xHi) - Math.log10(xLo)) * (W - L - R);
+  const Y = (v) => T + (Math.log10(yHi) - Math.log10(v)) / (Math.log10(yHi) - Math.log10(yLo)) * (Ht - T - B);
+  const shapes = ["circle", "square", "triangle", "diamond"];
+  let body = "";
+  const decades = (lo, hi) => {
+    const out = [];
+    for (let e = Math.ceil(Math.log10(lo)); e <= Math.floor(Math.log10(hi) + 1e-9); e++) out.push(10 ** e);
+    return out;
+  };
+  for (const v of decades(xLo, xHi)) {
+    if (v < xLo || v > xHi) continue;
+    body += `<line x1="${X(v)}" y1="${T}" x2="${X(v)}" y2="${Ht - B}" stroke="#E6E1D8"/>`;
+    body += `<text x="${X(v)}" y="${Ht - B + 18}" text-anchor="middle" font-size="12" fill="#5B6169">${v >= 1000 ? (v / 1000) + "k" : v}</text>`;
+  }
+  for (const v of decades(yLo, yHi)) {
+    if (v < yLo || v > yHi) continue;
+    body += `<line x1="${L}" y1="${Y(v)}" x2="${W - R}" y2="${Y(v)}" stroke="#E6E1D8"/>`;
+    body += `<text x="${L - 8}" y="${Y(v)}" text-anchor="end" dominant-baseline="middle" font-size="12" fill="#5B6169">${sci(v)}</text>`;
+  }
+  const placed = [];
+  const fits = (x, y, w) => !placed.some((q) => x < q.x + q.w + 6 && q.x < x + w + 6 && Math.abs(q.y - y) < 15);
+  refs.forEach((r, i) => {
+    const y = Y(r.y);
+    const label = `${r.name} ${sci(r.y)}`;
+    body += `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" stroke="${i ? "#009E73" : "#5C6B73"}" stroke-width="1.6" stroke-dasharray="${r.dash}"/>`;
+    body += `<text x="${L + 8}" y="${y - 6}" font-size="13" font-weight="700" fill="${i ? "#00664B" : "#5C6B73"}">${esc(label)}</text>`;
+    placed.push({x: L + 8, y: y - 6, w: label.length * 7.2});
+  });
+  plotted.forEach((p, i) => {
+    const x = X(p.cnot), y = Y(p.p_opt);
+    const col = SERIES_COLOR[i % SERIES_COLOR.length];
+    const shape = shapes[i % shapes.length];
+    if (shape === "circle") body += `<circle cx="${x}" cy="${y}" r="6" fill="${col}" stroke="#1F2328" stroke-width="1"/>`;
+    else if (shape === "square") body += `<rect x="${x - 5.5}" y="${y - 5.5}" width="11" height="11" fill="${col}" stroke="#1F2328" stroke-width="1"/>`;
+    else if (shape === "triangle") body += `<polygon points="${x},${y - 7} ${x + 6.5},${y + 5.5} ${x - 6.5},${y + 5.5}" fill="${col}" stroke="#1F2328" stroke-width="1"/>`;
+    else body += `<polygon points="${x},${y - 7} ${x + 6},${y} ${x},${y + 7} ${x - 6},${y}" fill="${col}" stroke="#1F2328" stroke-width="1"/>`;
+    const label = p.solver.replace("BF-DCQO toolkit ", "BF-DCQO ");
+    const w = Math.max(48, label.length * 6.3);
+    let lx = x + 10, ly = y - 4, guard = 0;
+    while (!fits(lx, ly, w) && guard < 60) {
+      ly += 15;
+      if (ly > Ht - B - 6) { ly = y - 16; lx += 12; }
+      guard++;
+    }
+    placed.push({x: lx, y: ly, w});
+    body += `<text x="${lx}" y="${ly}" font-size="12" fill="#1F2328">${esc(label)}</text>`;
+  });
+  body += `<text x="${(L + W - R) / 2}" y="${Ht - 8}" text-anchor="middle" font-size="13" fill="#5B6169">two-qubit gates (log)</text>`;
+  body += `<text x="16" y="${(T + Ht - B) / 2}" text-anchor="middle" font-size="13" fill="#5B6169" transform="rotate(-90 16 ${(T + Ht - B) / 2})">median P(optimum) per shot (log)</text>`;
+  const extra = [];
+  if (zeros.length) extra.push(`Median P(opt) = 0, so not on the log axis: ${zeros.map((z) => z.solver).join("; ")}.`);
+  if (noGates.length) extra.push(`Two-qubit gates not in the file, so not plotted: ${noGates.map((z) => z.solver).join("; ")}.`);
+  return {svg: `<svg class="bchart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Per-shot quality against two-qubit gates">${body}</svg>`, extra};
+}
+function pairSVG(shot, Hstar) {
+  const blocks = [];
+  if (shot) {
+    const bf = findMethod(shot.methods, (s) => /BF-DCQO project/i.test(s) && !/last iteration/i.test(s));
+    const nil = findMethod(shot.methods, (s) => /null model/i.test(s));
+    if (bf && nil && bf.p_opt != null && nil.p_opt != null) {
+      const metrics = [
+        ["P(optimum)", bf.p_opt, nil.p_opt],
+        ["P(within 1%)", bf.p_near, nil.p_near],
+      ];
+      const hi = Math.max(...metrics.flatMap((m) => [m[1], m[2]]), 1e-12) * 1.25;
+      const W = 460, Ht = 250, L = 118, B = 36, T = 12, gW = 150, bW = 28;
+      let body = "";
+      metrics.forEach((m, i) => {
+        const gx = L + i * (gW + 40);
+        [m[1], m[2]].forEach((v, j) => {
+          const h = (v / hi) * (Ht - T - B);
+          const x = gx + j * (bW + 10);
+          const y = Ht - B - h;
+          const col = j ? "#CC79A7" : "#D55E00";
+          body += `<rect x="${x}" y="${y}" width="${bW}" height="${Math.max(h, 1)}" fill="${col}" stroke="#1F2328"/>`;
+          if (j === 1) body += `<rect x="${x}" y="${y}" width="${bW}" height="${Math.max(h, 1)}" fill="url(#pat-hatch)"/>`;
+          body += `<text x="${x + bW / 2}" y="${y - 4}" text-anchor="middle" font-size="11" fill="#1F2328">${sci(v)}</text>`;
+        });
+        body += `<text x="${gx + bW + 5}" y="${Ht - 14}" text-anchor="middle" font-size="13" fill="#1F2328">${esc(m[0])}</text>`;
+      });
+      body += `<text x="8" y="20" font-size="13" fill="#D55E00" font-weight="700">■ BF-DCQO project</text>`;
+      body += `<text x="8" y="38" font-size="13" fill="#7A4E86" font-weight="700">▨ null model</text>`;
+      blocks.push(`<div><h3 style="margin:0 0 4px;font-size:16px">Per shot</h3><svg class="bchart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="BF-DCQO project against its null model, per shot">${patternDefs()}${body}</svg><p class="bnote">${esc(shot.seedNote)}. ${esc(bf.solver)} against ${esc(nil.solver)}.</p></div>`);
+    } else blocks.push(`<div><h3 style="margin:0 0 4px;font-size:16px">Per shot</h3><p class="bmiss">not loaded</p><p class="bnote">Needs BF-DCQO project and the null model (same loop, no circuit) in the comparison file.</p></div>`);
+  } else blocks.push(`<div><h3 style="margin:0 0 4px;font-size:16px">Per shot</h3><p class="bmiss">not loaded</p></div>`);
+  const nilH = takeHs("null"), bfH = takeHs("bfdcqo");
+  if (nilH && bfH) {
+    const vals = [nilH, bfH];
+    const lo = Math.min(...vals.map((s) => s.mean - s.sd), Hstar == null ? Infinity : Hstar);
+    const hi = Math.max(...vals.map((s) => s.mean + s.sd), Hstar == null ? -Infinity : Hstar);
+    const pad = (hi - lo) * 0.2 || 0.05;
+    const a = lo - pad, b = hi + pad;
+    const W = 460, Ht = 250, L = 70, R = 16, T = 16, Btm = 48;
+    const Y = (v) => T + (b - v) / (b - a) * (Ht - T - Btm);
+    let body = "";
+    for (const v of [a + (b - a) * 0.02, (a + b) / 2, b - (b - a) * 0.02]) {
+      body += `<text x="${L - 8}" y="${Y(v)}" text-anchor="end" dominant-baseline="middle" font-size="12" fill="#5B6169">${fmtH(v, 3)}</text>`;
+    }
+    if (Hstar != null) {
+      body += `<line x1="${L}" y1="${Y(Hstar)}" x2="${W - R}" y2="${Y(Hstar)}" stroke="#1F2328" stroke-dasharray="4 3"/>`;
+      body += `<text x="${W - R}" y="${Y(Hstar) - 4}" text-anchor="end" font-size="12" fill="#1F2328">H* ${fmtH(Hstar, 6)}</text>`;
+    }
+    vals.forEach((s, j) => {
+      const x = L + 70 + j * 120;
+      const y = Y(s.mean), y0 = Y(Math.max(s.mean, a));
+      const col = j ? "#D55E00" : "#CC79A7";
+      const top = Math.min(y, Y(b)), h = Math.abs(Y(a) - y);
+      body += `<rect x="${x}" y="${y}" width="36" height="${Math.max(1, Y(a) - y)}" fill="${col}" stroke="#1F2328"/>`;
+      if (j === 0) body += `<rect x="${x}" y="${y}" width="36" height="${Math.max(1, Y(a) - y)}" fill="url(#pat-hatch)"/>`;
+      if (s.sd > 0) {
+        body += `<line x1="${x + 18}" y1="${Y(s.mean - s.sd)}" x2="${x + 18}" y2="${Y(s.mean + s.sd)}" stroke="#1F2328" stroke-width="1.5"/>`;
+        body += `<line x1="${x + 10}" y1="${Y(s.mean - s.sd)}" x2="${x + 26}" y2="${Y(s.mean - s.sd)}" stroke="#1F2328"/>`;
+        body += `<line x1="${x + 10}" y1="${Y(s.mean + s.sd)}" x2="${x + 26}" y2="${Y(s.mean + s.sd)}" stroke="#1F2328"/>`;
+      }
+      const note = singleNote(s.n, s.seed);
+      body += `<text x="${x + 18}" y="${Ht - 28}" text-anchor="middle" font-size="13" font-weight="700" fill="#1F2328">${j ? "BF-DCQO" : "null"}</text>`;
+      body += `<text x="${x + 18}" y="${Ht - 12}" text-anchor="middle" font-size="11" fill="#5B6169">n = ${s.n}${note ? " · " + esc(note) : ""}</text>`;
+      body += `<text x="${x + 44}" y="${y + 4}" font-size="12" fill="#1F2328">${fmtH(s.mean)}</text>`;
+      void top; void h; void y0;
+    });
+    blocks.push(`<div><h3 style="margin:0 0 4px;font-size:16px">Fog-of-War final H</h3><svg class="bchart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Final objective of BF-DCQO and its null model">${patternDefs()}${body}</svg><p class="bnote">Mean ± 1 sd. Lower is better. Same loop; the null model draws no circuit.</p></div>`);
+  } else blocks.push(`<div><h3 style="margin:0 0 4px;font-size:16px">Fog-of-War final H</h3><p class="bmiss">not loaded</p><p class="bnote">Needs large_benchmark.csv, or fog-of-war exports, for both bfdcqo and the null model.</p></div>`);
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">${blocks.join("")}</div>`;
+}
+function habitatSVG() {
+  const opt = optimumPlanCoverage();
+  const run = current();
+  const runCov = run ? coverageOf(run, finalOf(run).selected) : null;
+  if (!opt.cov && !runCov) return {svg: `<p class="bmiss">${esc(opt.why)}</p>`, caption: ""};
+  const ids = HABS.filter((h) => (opt.cov && opt.cov[h.id]) || (runCov && runCov[h.id]));
+  const pcts = [];
+  ids.forEach((h) => {
+    if (opt.cov && opt.cov[h.id]) pcts.push(opt.cov[h.id].pct);
+    if (runCov && runCov[h.id]) pcts.push(runCov[h.id].pct);
+  });
+  const scale = Math.max(1, ...pcts) * 1.12;
+  const W = 980, lab = 150, top = 28, rowH = 64, H = top + ids.length * rowH + 16;
+  const x0 = lab, x1 = W - 120;
+  const X = (p) => x0 + p / scale * (x1 - x0);
+  let body = "";
+  const hundred = X(1);
+  body += `<line x1="${hundred}" y1="${top - 8}" x2="${hundred}" y2="${H - 8}" stroke="#1F2328" stroke-width="1.5" stroke-dasharray="0"/>`;
+  body += `<text x="${hundred}" y="14" text-anchor="middle" font-size="12" font-weight="700" fill="#1F2328">100%</text>`;
+  ids.forEach((h, i) => {
+    const y = top + i * rowH;
+    body += `<text x="${lab - 12}" y="${y + 28}" text-anchor="end" font-size="16" font-weight="700" fill="#1F2328">${esc(h.label)}</text>`;
+    const bars = [];
+    if (opt.cov && opt.cov[h.id]) bars.push({pct: opt.cov[h.id].pct, col: "#0072B2", pat: false, name: "certified"});
+    if (runCov && runCov[h.id]) bars.push({pct: runCov[h.id].pct, col: h.color, pat: true, name: "this run"});
+    bars.forEach((b, j) => {
+      const w = Math.max(1, X(b.pct) - x0);
+      const yy = y + 8 + j * 22;
+      body += `<rect x="${x0}" y="${yy}" width="${w}" height="16" fill="${b.col}" stroke="#1F2328" stroke-width="1"/>`;
+      if (b.pat) body += `<rect x="${x0}" y="${yy}" width="${w}" height="16" fill="url(#pat-hatch)"/>`;
+      body += `<text x="${x0 + w + 6}" y="${yy + 13}" font-size="13" fill="#1F2328">${(100 * b.pct).toFixed(1)}% ${b.name}</text>`;
+    });
+  });
+  const caps = [];
+  if (opt.budget != null) caps.push(`Certified plan spends ${(100 * opt.budget).toFixed(1)}% of B.`);
+  else caps.push(opt.why);
+  if (run) {
+    const f = finalOf(run);
+    const spent = f.spent != null ? f.spent : spentOf(run, f.selected);
+    const B = run.instance.budget;
+    const note = singleNote(1, run.seed);
+    caps.push(`Loaded run ${run.name} spends ${(100 * spent / B).toFixed(1)}% of B${note ? " (" + note + ")" : ""}.`);
+  } else caps.push("No fog-of-war export is open, so this run has no hectares.");
+  const aria = ids.map((h) => h.label).join(", ");
+  return {svg: `<svg class="bchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Habitat targets, certified plan against the loaded run. ${esc(aria)}">${patternDefs()}${body}</svg>`, caption: caps.join(" ")};
+}
+function sourceLine() {
+  const s = state.sources;
+  const bits = [];
+  if (s.classicalName) bits.push(s.classicalName);
+  if (s.benchmark.length) bits.push(`large benchmark table (${s.benchmark.length} rows)`);
+  if (s.cmp.length) bits.push(`comparison tables (${new Set(s.cmp.map((r) => r.file)).size} files)`);
+  if (s.chunksName) bits.push(s.chunksName);
+  if (s.mdName) bits.push(s.mdName);
+  if (state.runs.length) bits.push(`${state.runs.length} fog-of-war export${state.runs.length > 1 ? "s" : ""}`);
+  if (!bits.length) return "No benchmark files loaded. Drop classical_large.json, large_benchmark.csv, large_cmp_*.csv (or LARGE_COMPARE.md), and fog-of-war exports.";
+  return "Loaded: " + bits.join(" · ") + ".";
+}
+function renderBench() {
+  const root = $("bench");
+  if (!root) return;
+  const pack = gapSeries();
+  const shot = shotMethods();
+  const Hstar = pack.Hstar;
+  let gapHtml;
+  if (Hstar == null) {
+    gapHtml = `<p class="bmiss">${esc(MISS_OPT)}</p>`;
+  } else if (!pack.present.length) {
+    gapHtml = `<p class="bmiss">not loaded</p><p class="bnote">The optimum is ${fmtH(Hstar, 6)}. No method has an objective in the loaded files yet.</p>`;
+  } else {
+    const miss = pack.missing.length ? `<p class="bnote">Not loaded: ${esc(pack.missing.join("; "))}.</p>` : "";
+    const notes = pack.notes.map((n) => `<p class="bnote">${esc(n)}</p>`).join("");
+    const whisker = pack.present.some((s) => s.n > 1) ? `<p class="bnote">Whiskers are ± 1 standard deviation across runs. Gap = (H − H*) / |H*| with H* = ${fmtH(Hstar, 6)} from the classical file, not from simulated annealing.</p>` : `<p class="bnote">Gap = (H − H*) / |H*| with H* = ${fmtH(Hstar, 6)} from the classical file, not from simulated annealing.</p>`;
+    gapHtml = gapChartSVG(pack) + whisker + miss + notes;
+  }
+  let shotHtml;
+  if (!shot) shotHtml = `<p class="bmiss">not loaded</p><p class="bnote">Drop large_cmp_*.csv, or LARGE_COMPARE.md if those CSVs are not available.</p>`;
+  else {
+    const drawn = scatterSVG(shot);
+    if (typeof drawn === "string") shotHtml = drawn;
+    else shotHtml = drawn.svg + `<p class="bcaption">${esc(shot.note)} ${esc(shot.seedNote)}. Reference lines are uniform random and SA with a hard budget. Points are quantum methods (two-qubit gates &gt; 0).</p>` + drawn.extra.map((t) => `<p class="bnote">${esc(t)}</p>`).join("");
+  }
+  const budget = budgetStory();
+  const budgetHtml = budget ? `<p class="bcaption">${esc(budget)}</p>` : `<p class="bmiss">not loaded</p><p class="bnote">Drop large_cmp_*.csv (column duality_gap) or LARGE_COMPARE.md. The unbalanced-penalty count is in large_chunks.csv.</p>`;
+  const hab = habitatSVG();
+  const runs = state.runs;
+  const picker = runs.length ? `<label>Loaded run <select id="bench-run">${runs.map((r, i) => `<option value="${i}" ${i === state.active ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>` : "";
+  root.innerHTML = `
+    <p id="claim">No quantum speedup is claimed. Classical SA with a hard budget is the strongest method here; BF-DCQO is the most gate-efficient of the quantum methods tested.</p>
+    <p id="src-line">${esc(sourceLine())}</p>
+    <section class="bcard"><h2>Gap to the certified optimum</h2>${gapHtml}</section>
+    <section class="bcard"><h2>Per-shot quality vs circuit cost</h2>${shotHtml}</section>
+    <section class="bcard"><h2>Does the circuit help?</h2>${pairSVG(shot, Hstar)}</section>
+    <section class="bcard"><h2>Budget encoding</h2>${budgetHtml}</section>
+    <section class="bcard"><h2>Habitat targets</h2>${picker}${hab.svg}<p class="bcaption">${esc(hab.caption)}</p><p class="bnote">Percent of each habitat target (already protected plus cells in the plan). The 100% line is the soft target. Passing it is overshoot, not a requirement. Targets remain soft: this budget cannot meet all four.</p></section>`;
+}
+function setTab(tab) {
+  if (tab !== "walk") stopPlay();
+  state.tab = tab;
+  $("tab-walk").setAttribute("aria-pressed", String(tab === "walk"));
+  $("tab-bench").setAttribute("aria-pressed", String(tab === "bench"));
+  render();
+}
 function addRun(data, name) {
   validate(data);
   const run = prepare(data, name);
@@ -1348,19 +2141,152 @@ function addRun(data, name) {
   else state.runs.push(run);
   state.active = i >= 0 ? i : state.runs.length - 1;
 }
+function storeCSV(name, rows) {
+  const cols = Object.keys(rows[0] || {});
+  const tag = rows.map((r) => ({...r, file: name}));
+  if (cols.includes("p_opt") && cols.includes("solver")) {
+    state.sources.cmp = state.sources.cmp.filter((r) => r.file !== name).concat(tag);
+    return;
+  }
+  if (cols.includes("unbalanced_penalty_min_is_opt") || (cols.includes("opt_is_x0") && cols.includes("selected"))) {
+    state.sources.chunks = rows;
+    state.sources.chunksName = name;
+    return;
+  }
+  if (cols.includes("H") && cols.includes("solver")) {
+    state.sources.benchmark = state.sources.benchmark.filter((r) => r.file !== name).concat(tag);
+    return;
+  }
+  throw new Error("unrecognised table");
+}
 async function loadFiles(files) {
   const errs = [];
   let added = 0;
   for (const f of files) {
+    const name = f.name;
+    const lower = name.toLowerCase();
     try {
-      addRun(JSON.parse(await f.text()), f.name.replace(/\.json$/i, ""));
-      added++;
+      const text = await f.text();
+      if (lower.endsWith(".md")) {
+        state.sources.md = {name, text};
+        state.sources.mdName = name;
+      } else if (lower.endsWith(".csv")) {
+        const rows = parseCSV(text);
+        if (!rows.length) throw new Error("empty table");
+        storeCSV(name, rows);
+      } else if (lower.endsWith(".json") || !lower.includes(".")) {
+        const data = JSON.parse(text);
+        if (data && data.instance && Array.isArray(data.instance.cells)) {
+          addRun(data, name.replace(/\.json$/i, ""));
+          added++;
+        } else if (data && (data.optimum != null || data.greedy || data.sa_hard || data.sa_qubo)) {
+          state.sources.classical = data;
+          state.sources.classicalName = name;
+        } else throw new Error("not a fog-of-war export or a classical result");
+      } else throw new Error("unsupported file");
+      state.fileStatus[name] = "loaded";
     } catch (e) {
-      errs.push(`${esc(f.name)}: ${esc(e.message)}`);
+      state.fileStatus[name] = "missing";
+      errs.push(`${esc(name)}: ${esc(e.message)}`);
     }
   }
   $("err").innerHTML = errs.join(" ");
-  if (added) { stopPlay(); render(); }
+  if (!state.demoSet && focusDemo()) state.demoSet = true;
+  if (added || benchHasAny()) { stopPlay(); render(); }
+  else paintDataStrip();
+}
+function focusDemo() {
+  const i = state.runs.findIndex((r) => r.name === "fow_exact_0");
+  if (i < 0) return false;
+  state.active = i;
+  const run = state.runs[i];
+  run.frame = run.frames.length - 1;
+  if (!optimumCompareWhy(run)) state.compare = true;
+  return true;
+}
+function applyPresent() {
+  document.body.classList.toggle("present", state.present);
+  $("present").setAttribute("aria-pressed", String(state.present));
+}
+function togglePresent() {
+  state.present = !state.present;
+  applyPresent();
+  if (state.present && state.tab !== "walk") setTab("walk");
+  else render();
+}
+function toggleCompare() {
+  const run = current();
+  if (!run || optimumCompareWhy(run)) return;
+  state.compare = !state.compare;
+  render();
+}
+function stripNames() {
+  const names = [];
+  const seen = new Set();
+  const add = (n) => { if (!n || seen.has(n)) return; seen.add(n); names.push(n); };
+  if (state.manifest) state.manifest.forEach(add);
+  EXPECTED.forEach(add);
+  Object.keys(state.fileStatus).forEach(add);
+  return names;
+}
+function paintDataStrip() {
+  const strip = $("data-strip");
+  if (!strip) return;
+  const show = state.manifest || state.dataNote || Object.keys(state.fileStatus).length;
+  if (!show) { strip.hidden = true; return; }
+  strip.hidden = false;
+  $("data-files").innerHTML = stripNames().map((name) => {
+    const st = state.fileStatus[name] === "loaded" ? "loaded" : "missing";
+    const mark = st === "loaded" ? "●" : "○";
+    return `<span class="data-file ${st}"><span class="data-mark" aria-hidden="true">${mark}</span>${esc(name)} <span class="data-st">${st}</span></span>`;
+  }).join("");
+  $("data-note").textContent = state.dataNote || "";
+}
+function markExpectedMissing() {
+  state.manifest = null;
+  state.fileStatus = Object.fromEntries(EXPECTED.map((name) => [name, "missing"]));
+}
+async function autoLoad() {
+  const http = location.protocol === "http:" || location.protocol === "https:";
+  if (!http) {
+    markExpectedMissing();
+    state.dataNote = "Opened as a local file. Load files, or drop them anywhere. Comparison tables are listed only when results/manifest.json can be read.";
+    paintDataStrip();
+    return;
+  }
+  state.dataNote = "Loading results…";
+  paintDataStrip();
+  let listed;
+  try {
+    const res = await fetch("../results/manifest.json", {cache: "no-store"});
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const body = await res.json();
+    listed = Array.isArray(body) ? body : body.files;
+    if (!Array.isArray(listed)) throw new Error("manifest has no file list");
+  } catch (e) {
+    markExpectedMissing();
+    state.dataNote = "Could not read results/manifest.json (" + e.message + "). Load files, or drop them anywhere.";
+    paintDataStrip();
+    return;
+  }
+  state.manifest = listed;
+  for (const name of EXPECTED) if (!listed.includes(name)) state.fileStatus[name] = "missing";
+  const files = [];
+  for (const name of listed) {
+    try {
+      const res = await fetch("../results/" + encodeURIComponent(name), {cache: "no-store"});
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      files.push(new File([await res.blob()], name));
+    } catch (e) {
+      state.fileStatus[name] = "missing";
+    }
+  }
+  if (files.length) await loadFiles(files);
+  const missing = stripNames().filter((name) => state.fileStatus[name] !== "loaded");
+  state.dataNote = missing.length
+    ? missing.length + (missing.length === 1 ? " file is" : " files are") + " missing. Load files, or drop them anywhere."
+    : "Loaded from results/manifest.json.";
+  paintDataStrip();
 }
 
 $("pick").addEventListener("click", () => $("file").click());
@@ -1369,7 +2295,25 @@ $("file").addEventListener("change", () => {
   $("file").value = "";
   if (files.length) loadFiles(files);
 });
-$("clear").addEventListener("click", () => { stopPlay(); state.runs = []; state.active = 0; render(); });
+$("clear").addEventListener("click", () => {
+  stopPlay();
+  state.runs = [];
+  state.active = 0;
+  state.sources = emptySources();
+  const names = stripNames();
+  state.fileStatus = Object.fromEntries(names.map((name) => [name, "missing"]));
+  state.dataNote = "Cleared. Load files, or drop them anywhere.";
+  state.demoSet = false;
+  state.compare = true;
+  render();
+});
+$("tab-walk").addEventListener("click", () => setTab("walk"));
+$("tab-bench").addEventListener("click", () => setTab("bench"));
+$("bench").addEventListener("change", (e) => {
+  if (e.target.id !== "bench-run") return;
+  state.active = Number(e.target.value);
+  render();
+});
 $("table-wrap").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-i]");
   if (!tr) return;
@@ -1406,9 +2350,14 @@ for (const s of [0.5, 1, 2, 4]) {
   b.addEventListener("click", () => { state.speed = s; render(); });
   $("speeds").appendChild(b);
 }
+$("present").addEventListener("click", togglePresent);
+window.addEventListener("resize", () => requestAnimationFrame(fitLegend));
 window.addEventListener("keydown", (e) => {
   const tag = (e.target.tagName || "").toLowerCase();
-  if (tag === "input" && e.target.type === "text") return;
+  if (tag === "input" || tag === "textarea" || tag === "select" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "p" || e.key === "P") { e.preventDefault(); togglePresent(); return; }
+  if (e.key === "c" || e.key === "C") { e.preventDefault(); toggleCompare(); return; }
+  if (state.tab !== "walk") return;
   if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
   else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
   else if (e.key === " ") { e.preventDefault(); play(); }
@@ -1440,6 +2389,7 @@ map.addEventListener("mousemove", (e) => {
 });
 map.addEventListener("mouseleave", () => { $("tip").hidden = true; });
 render();
+autoLoad();
 </script>
 </body>
 </html>
