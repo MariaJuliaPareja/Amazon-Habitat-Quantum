@@ -1,0 +1,7 @@
+tier,K,qubits,lam,penalty_to_objective_coeff_ratio,qubo_min_within_budget,qubo_min_is_E0_optimum,E0_of_qubo_min,E0_optimum,residual_penalty_at_E0_optimum
+small,3,15,7372.8,2420.2,True,True,-0.803852,-0.803852,0.171127
+small,5,17,7372.8,2270.6,True,True,-0.803852,-0.803852,0.171127
+small,8,20,3686.4,1114.7,True,True,-0.803852,-0.803852,0.002961
+medium,3,23,117964.8,39847.1,True,False,-1.771865,-1.908088,6.115362
+medium,5,25,117964.8,37384.1,True,False,-1.705562,-1.908088,6.115362
+medium,8,28,58982.4,18352.5,True,True,-1.908088,-1.908088,0.024394
