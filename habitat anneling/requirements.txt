@@ -1,0 +1,8 @@
+# Opcional para SA, obrigatório para QPU/híbrido / Optional for SA, required for QPU/hybrid / Opcional para SA, obligatorio para QPU/híbrido
+# Nenhuma dependência é necessária para a formulação e o SA local.
+# No dependency is needed for the formulation and local SA.
+# No se necesita ninguna dependencia para la formulación ni el SA local.
+dimod>=0.12
+minorminer>=0.2
+dwave-system>=1.20
+dwave-samplers>=1.0
