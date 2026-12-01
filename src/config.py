@@ -52,6 +52,7 @@ MU_GRID_WHOLE_MAP = (1e-2, 1e3, 31)              # same, for Ket SA on all 200 c
 
 # A sample counts as "near-optimal" if within budget and within this fraction of the optimum.
 NEAR_TOL = 0.01
+EIGEN_N_LOWEST = 20  # scripts/eigen_spectrum.py: lowest states written per size
 
 # ================================================================ 2. Fog of War (large, 200 cells)
 CHUNK = 20          # cells per chunk (2^20 plans can still be checked exactly)

@@ -239,6 +239,27 @@ Reading:
   still the bottleneck.
 - FALQON needed 7.5 h per chunk under the parallel load and is the weakest quantum method but one.
 
+## 3e. Eigenstates of the cost Hamiltonian, small and medium (2026-12-01) [measured]
+
+The Hamiltonian is diagonal, so its eigenstates are the plans (bit strings, leftmost = first free
+cell = qubit 0) and its eigenvalues are their H including the price MU c.x / B.
+
+| | small | medium |
+|---|---|---|
+| MU | 2.0 | 3.1698 |
+| ground state | 1.71415 | 2.14469 |
+| gap to the second state | 0.0080 | 0.0070 |
+| highest | 8.644 | 21.79 |
+| budget-constrained optimum | 2.12856, 82 states below | 2.54415, 220 states below |
+
+The ground state is **not** the optimal plan (duality gap, section 3). The lowest states and the
+optimum are in `results/eigen_spectrum.csv`, written by `scripts/eigen_spectrum.py` (needs the
+`conserv` package and the `meta.json` files, which are not in this repository). The full spectrum
+is not written, because the organisers' data was kept out due to privacy concerns. Large (200
+cells) cannot be enumerated.
+
+    python -I scripts/eigen_spectrum.py <conserv_parent> <data>
+
 ## 4. Two BF-DCQO implementations exist
 
 Kevin's `qhack` toolkit (`qhack/bfdcqo.py`, Ket and QLM backends, tested and reviewed; the toolkit
