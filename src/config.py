@@ -50,7 +50,8 @@ MU_GRID_SMALL_MEDIUM = (0.01, 100.0, 41)        # geomspace(start, stop, num), i
 MU_GRID_CHUNK = (1e-2, 1e3, 61)                  # times the largest |coefficient| of the chunk QUBO
 MU_GRID_WHOLE_MAP = (1e-2, 1e3, 31)              # same, for Ket SA on all 200 cells
 
-# A sample counts as "near-optimal" if within budget and within this fraction of the optimum.
+# A sample counts as "near-optimal" if within budget and its H (the formula above) is within
+# this fraction of the best H within budget.
 NEAR_TOL = 0.01
 EIGEN_N_LOWEST = 20  # scripts/eigen_spectrum.py: lowest states written per size
 

@@ -211,8 +211,7 @@ def tune(conserv, data, tier, runs, workers):
     e0 = qubo_energy(a, W, 0.0, X)
     feas = X @ inst.c <= inst.B + 1e-9
     kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
-    opt = float(e0[kstar])
-    near = feas & (e0 <= opt + C.NEAR_TOL * abs(opt))
+    near = b.near_mask(inst, e0, feas)
     mu = next(float(m) for m in C.geomspace(C.MU_GRID_SMALL_MEDIUM)
               if feas[np.argmin(e0 + m * (X @ inst.c) / inst.B)])
     A = exact_A(e0, slack_min_penalty(inst.c, inst.B, X), kstar)

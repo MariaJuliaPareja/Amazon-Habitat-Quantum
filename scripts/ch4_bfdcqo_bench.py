@@ -65,6 +65,17 @@ def all_x(n):
     return ((ks[:, None] >> (n - 1 - np.arange(n))) & 1).astype(np.int8)
 
 
+def near_mask(inst, e0, feas):
+    """Within budget and H within C.NEAR_TOL (1 %) of the best H within budget.
+
+    e0 are this model's energies, (H - n_habitats)/2; the tolerance is taken on H itself,
+    the formula of src/config.py, as for the large chunks (fixed 2026-12-01).
+    """
+    H = 2.0 * e0 + int(((inst.T - inst.A) > 0).sum())
+    opt = H[feas].min()
+    return feas & (H - opt <= C.NEAR_TOL * abs(opt))
+
+
 def energies(q, X):
     a = np.zeros(q.n)
     W = np.zeros((q.n, q.n))

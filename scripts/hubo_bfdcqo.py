@@ -42,7 +42,7 @@ q0 = b.model(inst, 0.0)
 e0 = b.energies(q0, X)
 kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
 opt = e0[kstar]
-near = feas & (e0 <= opt + 0.01 * abs(opt))
+near = b.near_mask(inst, e0, feas)
 grid = np.geomspace(0.001, 1000, 121)
 
 
