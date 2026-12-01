@@ -1,0 +1,5 @@
+# Dependência opcional do baseline CP-SAT / Optional CP-SAT baseline dependency / Dependencia opcional del baseline CP-SAT
+# Não é necessária para SA, tabu, descida local, QPU ou híbrido.
+# Not required for SA, tabu, local descent, QPU or hybrid.
+# No es necesaria para SA, tabú, descenso local, QPU ni híbrido.
+ortools>=9.10,<10
