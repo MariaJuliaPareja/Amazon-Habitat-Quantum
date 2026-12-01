@@ -1,0 +1,72 @@
+{
+  "milp_gurobi": {
+    "E": -1.8880521828857018,
+    "lower": -1.8880522437181204,
+    "time": 4.3651299476623535,
+    "certified": true,
+    "rounds": 2
+  },
+  "milp_highs": {
+    "E": -1.8880521828857018,
+    "lower": -1.8880522437181142,
+    "time": 21.893242120742798,
+    "certified": true,
+    "rounds": 2
+  },
+  "miqp_gurobi": {
+    "E": -1.8880521828857018,
+    "lower": -2.235492889751911,
+    "time": 120.0021984577179,
+    "certified": false
+  },
+  "sa_hard": {
+    "best": -1.8880521828857013,
+    "mean": -1.8866319394498632,
+    "std": 0.004260730307514926,
+    "time_mean": 18.876568651199342,
+    "hits": 9,
+    "seeds": 10,
+    "feasible_frac": null
+  },
+  "sa_qubo": {
+    "best": -1.8880521828857013,
+    "mean": -1.8852116960140246,
+    "std": 0.005680973743353235,
+    "time_mean": 6.390446400642395,
+    "hits": 8,
+    "seeds": 10,
+    "feasible_frac": 0.74
+  },
+  "greedy": {
+    "E": -1.6016111235852506
+  },
+  "optimum": -1.8880521828857018,
+  "optimum_cells": [
+    21,
+    417,
+    419,
+    422,
+    423,
+    437,
+    708,
+    757,
+    758,
+    782,
+    788,
+    795,
+    798,
+    799,
+    800,
+    801,
+    804,
+    810
+  ],
+  "optimum_budget_used": 0.9977844572189883,
+  "optimum_deficit_closed": {
+    "forest": 0.2997533577127738,
+    "flooded_forest": 0.8847364046544764,
+    "wetland": 0.9158455546596458,
+    "grassland": 1.0351395787858149
+  },
+  "note": "optimum_cells: free-cell ids of the MILP-certified optimum (beta=gamma=0.05). optimum_deficit_closed: fraction of each habitat's remaining deficit closed by the plan (clipped per cell), not % of the total target."
+}
