@@ -21,10 +21,10 @@ old_scripts, conserv, data, tier, seed, out = sys.argv[1:7]
 seed = int(seed)
 sys.argv = [sys.argv[0], conserv, data, "unused"]
 sys.path.insert(0, old_scripts)
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, conserv)
 import ch4_bfdcqo_bench as b  # noqa: E402
 from conserv import Instance  # noqa: E402
-
 from qhack.ket_backend import (  # noqa: E402
     bf_dcqo_state,
     digitized_annealing_state,
@@ -36,8 +36,10 @@ from qhack.ket_backend import (  # noqa: E402
     run_xy_qaoa,
 )
 
-SHOTS_FINAL = 200_000
-MAXITER = 120
+import config as C  # noqa: E402
+
+SHOTS_FINAL = C.OTHER_QUANTUM["shots_final"]
+MAXITER = C.OTHER_QUANTUM["maxiter"]
 
 inst = Instance.load(f"{data}/amazon/{tier}")
 n = inst.N
@@ -47,8 +49,8 @@ q0 = b.model(inst, 0.0)
 e0 = b.energies(q0, X)
 kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
 opt = float(e0[kstar])
-near = feas & (e0 <= opt + 0.01 * abs(opt))
-mu = next(float(m) for m in np.geomspace(0.01, 100, 41)
+near = feas & (e0 <= opt + C.NEAR_TOL * abs(opt))
+mu = next(float(m) for m in C.geomspace(C.MU_GRID_SMALL_MEDIUM)
           if feas[np.argmin(b.energies(b.model(inst, m), X))])
 q = b.model(inst, mu)
 E = len(q.to_ising().J)
@@ -82,7 +84,7 @@ def from_counts(counts):
 report("uniform random", np.full(2**n, 2.0**-n), 0, 0, 0.0)
 
 
-def metropolis(qubo, hard, restarts=10_000, sweeps=30):
+def metropolis(qubo, hard, restarts=C.SA_RESTARTS["restarts"], sweeps=C.SA_RESTARTS["sweeps"]):
     rng = np.random.default_rng(seed)
     a = np.zeros(n)
     W = np.zeros((n, n))
@@ -116,7 +118,7 @@ for hard, qubo, name in ((False, q, "SA restarts (same QUBO)"),
 
 # --- BF-DCQO and digitized annealing
 t = time.perf_counter()
-r = run_bf_dcqo(q, n_iter=10, shots=1000, seed=seed)
+r = run_bf_dcqo(q, n_iter=C.BF_TOOLKIT["n_iter"], shots=C.BF_TOOLKIT["shots"], seed=seed)
 prob = np.mean([np.abs(bf_dcqo_state(q, hb)) ** 2 for hb in r.biases], axis=0)
 report("BF-DCQO (10 iterations)", prob, 10, 8 * E, time.perf_counter() - t)
 last = np.abs(bf_dcqo_state(q, r.biases[-1])) ** 2
@@ -139,7 +141,8 @@ t = time.perf_counter()
 r = run_warm_start_qaoa(q, p=1, shots=SHOTS_FINAL, maxiter=MAXITER, seed=seed)
 report("warm-start QAOA p=1", from_counts(r.counts), r.n_evals, 2 * E, time.perf_counter() - t)
 t = time.perf_counter()
-r = run_falqon(q, n_layers=30, dt=0.1, shots=SHOTS_FINAL, seed=seed)
+r = run_falqon(q, n_layers=C.OTHER_QUANTUM["falqon_layers"], dt=C.OTHER_QUANTUM["falqon_dt"],
+               shots=SHOTS_FINAL, seed=seed)
 report("FALQON 30 layers", from_counts(r.counts), 30, 60 * E, time.perf_counter() - t)
 t = time.perf_counter()
 r = run_rqaoa(q, n_cutoff=6, p=1, maxiter=MAXITER, seed=seed)

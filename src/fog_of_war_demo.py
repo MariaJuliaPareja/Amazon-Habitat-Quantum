@@ -19,13 +19,14 @@ from __future__ import annotations
 
 import argparse
 import heapq
-import json
 import io
+import json
 import sys
 from pathlib import Path
 
 import matplotlib
 import matplotlib.ticker
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -34,16 +35,14 @@ from PIL import Image
 from scipy.optimize import linprog
 
 sys.path.insert(0, str(Path(__file__).parent))
-from prepare_data import build_graph, build_objective, load_cells  # noqa: E402
+import config as C
+from prepare_data import build_graph, build_objective, load_cells
 
-HABS = ["forest", "flooded_forest", "wetland", "grassland"]
-CHUNK = 20          # qubits per chunk (2^20 plans solved exactly)
-VIEW = 2            # initial visibility radius around reserves (in hexes)
-SWAP = 8            # protected cells re-opened in every chunk (budget can move)
-CAP = 0.5           # a chunk may spend at most CAP x the free budget (+ what it already holds)
-TABU = 3            # how many recent chunks stay tabu
-PATIENCE = 8        # stop after this many chunks without improvement
-MAX_ITERS = 60
+# All settings come from src/config.py.
+HABS = list(C.HABITATS)
+CHUNK, VIEW, SWAP, CAP = C.CHUNK, C.VIEW, C.SWAP, C.CAP
+TABU, PATIENCE, MAX_ITERS = C.TABU, C.PATIENCE, C.MAX_ITERS
+BETA, GAMMA = C.weights("large")
 
 INK, MUTED = "#1F2328", "#5B6169"
 COL = dict(protected="#2E6B3A", selected="#7CC47F", visible="#F3EFE4",
@@ -73,13 +72,15 @@ def proxy_meta(df):
 
 # ------------------------------------------------------------------ explorer
 class FogOfWar:
-    def __init__(self, df, meta=None, beta=0.05, gamma=0.05, swap=SWAP, cap=CAP):
+    def __init__(self, df, meta=None, beta=BETA, gamma=GAMMA, swap=SWAP, cap=CAP):
         self.swap, self.cap = swap, cap
         self.df = df
         self.meta = meta if meta is not None else proxy_meta(df)
         self.is_proxy = meta is None
         self.g = build_graph(df)
-        Q, self.offset, self.D = build_objective(df, self.g, self.meta, beta, gamma)
+        Q, self.offset, self.D = build_objective(df, self.g, self.meta, beta, gamma,
+                                                  clip=C.HAMILTONIAN["large"]["clip_area"])
+        self.beta, self.gamma = beta, gamma
         self.S = (Q + Q.T) / 2                       # symmetric: x^T S x = x^T Q x
         self.free = self.g["free_cells"]
         self.qi = self.g["qubit_index"]
@@ -336,7 +337,7 @@ def main():
     if args.solver == "bfdcqo":
         from bf_dcqo import solve_chunk_bfdcqo
         calls = iter(range(10 ** 6))
-        fw.solve_chunk = lambda ch: solve_chunk_bfdcqo(fw, ch, n_iter=6,
+        fw.solve_chunk = lambda ch: solve_chunk_bfdcqo(fw, ch, **C.BF_PROJECT,
                                                        seed=args.seed * 1000 + next(calls))
     print(f"{'PROXY' if fw.is_proxy else 'official'} budget B = {fw.B:,.1f}; mu = {fw.mu:.3f}")
 

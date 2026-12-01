@@ -42,12 +42,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import config as C  # noqa: E402
 import fog_of_war_demo as F  # noqa: E402
 from prepare_data import load_cells  # noqa: E402
 
 NPZ = ROOT / "data/processed/large_chunks.npz"
-SHOTS_FINAL = 200_000
-MAXITER = 120
+SHOTS_FINAL = C.OTHER_QUANTUM["shots_final"]
+MAXITER = C.OTHER_QUANTUM["maxiter"]
+TK = C.BF_TOOLKIT
 
 
 def all_x(k):
@@ -90,10 +92,12 @@ def record():
         ks = int(np.flatnonzero(feas)[np.argmin(e[feas])])
         opt = float(e[ks])
         H_opt = opt + rec["const"]
-        near = feas & (e - opt <= 0.01 * abs(H_opt))
+        near = feas & (e - opt <= C.NEAR_TOL * abs(H_opt))
         free_min = int(np.argmin(e))
         obj_scale = max(np.abs(S).max(), np.abs(lin).max(), 1e-12)
-        Sp, lp = budget_penalty(cost, B, 0.9 * obj_scale, 0.1 * obj_scale, max(cost.mean(), 1e-12))
+        pen = C.BF_PROJECT_PENALTY
+        Sp, lp = budget_penalty(cost, B, pen["l1"] * obj_scale, pen["l2"] * obj_scale,
+                                max(cost.mean(), 1e-12))
         unb = int(np.argmin(chunk_energies(S + Sp, lin + lp, X)))
         x0key = int(rec["x0"].astype(np.int64) @ (2 ** np.arange(k - 1, -1, -1)))
         rows.append(dict(row=r, it=rec["it"], phase=rec["phase"], k=k, B=round(B, 2),
@@ -132,7 +136,7 @@ def compare(row, seed, methods, backends):
     feas = X @ cost <= B + 1e-6
     kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
     opt = float(e0[kstar])
-    near = feas & (e0 - opt <= 0.01 * abs(opt + const))
+    near = feas & (e0 - opt <= C.NEAR_TOL * abs(opt + const))
     k_opt = int(X[kstar].sum())
     pw = 2 ** np.arange(k - 1, -1, -1)
 
@@ -147,7 +151,7 @@ def compare(row, seed, methods, backends):
 
     q0 = qubo(np.zeros(k))
     obj_scale = max(np.abs(S).max(), np.abs(lin).max(), 1e-12)
-    mus = obj_scale * np.geomspace(1e-2, 1e3, 61)
+    mus = obj_scale * C.geomspace(C.MU_GRID_CHUNK)
     pen_min = [int(np.argmin(e0 + m * (X @ cost) / B)) for m in mus]
     mu_i = next((i for i, km in enumerate(pen_min) if feas[km]), len(mus) - 1)
     mu = float(mus[mu_i])
@@ -196,7 +200,8 @@ def compare(row, seed, methods, backends):
             return {int(a): int(c) for a, c in zip(ks, cs, strict=True)}
 
         t = time.perf_counter()
-        _bf.bf_loop(q, sample, 10, 0.02, 5.0, True, seed, None)
+        _bf.bf_loop(q, sample, TK["n_iter"], TK["cvar_alpha"], TK["kappa"], TK["signed_final"],
+                    seed, None)
         report(f"BF-DCQO toolkit [{name}]", np.mean(probs, axis=0), 10, 8 * E,
                time.perf_counter() - t)
     if methods != "all":
@@ -216,7 +221,7 @@ def compare(row, seed, methods, backends):
     # --- baselines
     report("uniform random", np.full(2**k, 2.0**-k), 0, 0, 0.0)
 
-    def metropolis(qq, hard, restarts=10_000, sweeps=30):
+    def metropolis(qq, hard, restarts=C.SA_RESTARTS["restarts"], sweeps=C.SA_RESTARTS["sweeps"]):
         rng = np.random.default_rng(seed)
         a = np.zeros(k)
         W = np.zeros((k, k))
@@ -239,117 +244,127 @@ def compare(row, seed, methods, backends):
                 cst[acc] += d[acc] * cost[i]
         return np.bincount((xs @ pw).astype(np.int64), minlength=2**k) / restarts
 
-    for hard, qq, name in ((False, q, "SA restarts (same QUBO)"),
-                           (True, q0, "SA restarts (hard budget)")):
-        t = time.perf_counter()
-        report(name, metropolis(qq, hard), 0, 0, time.perf_counter() - t)
+    if C.RUN["classical_sa"]:
+        for hard, qq, name in ((False, q, "SA restarts (same QUBO)"),
+                               (True, q0, "SA restarts (hard budget)")):
+            t = time.perf_counter()
+            report(name, metropolis(qq, hard), 0, 0, time.perf_counter() - t)
 
     # --- project BF-DCQO (src/bf_dcqo.py) and its null model, per shot from recorded samples
-    import bf_dcqo as P
+    if C.RUN["bf_dcqo"]:
+        import bf_dcqo as P
 
-    rec = []
-    ket_sample = P.sample
+        rec = []
+        ket_sample = P.sample
 
-    def recording_sample(qq, shots):
-        res = ket_sample(qq, shots=shots).get()
-        rec.append(dict(res))
+        def recording_sample(qq, shots):
+            res = ket_sample(qq, shots=shots).get()
+            rec.append(dict(res))
 
-        class _R:
-            def get(self, res=res):
-                return res
-        return _R()
+            class _R:
+                def get(self, res=res):
+                    return res
+            return _R()
 
-    P.sample = recording_sample
-    t = time.perf_counter()
-    try:
-        P.bf_dcqo(S, lin, cost, B, x0=x0, n_iter=6, shots=4000, top=0.1, hx=1.0, warm=0.5,
-                  seed=seed)
-    finally:
-        P.sample = ket_sample
-    secs = time.perf_counter() - t
-    pooled = {}
-    for c in rec:
-        for key, v in c.items():
-            pooled[key] = pooled.get(key, 0) + v
-    report("BF-DCQO project (6 x 4000, warm)", from_counts(pooled), 6, -1, secs)
-    report("BF-DCQO project, last iteration", from_counts(rec[-1]), 6, -1, 0.0)
+        P.sample = recording_sample
+        t = time.perf_counter()
+        try:
+            P.bf_dcqo(S, lin, cost, B, x0=x0, seed=seed, **C.BF_PROJECT)
+        finally:
+            P.sample = ket_sample
+        secs = time.perf_counter() - t
+        pooled = {}
+        for c in rec:
+            for key, v in c.items():
+                pooled[key] = pooled.get(key, 0) + v
+        report("BF-DCQO project (6 x 4000, warm)", from_counts(pooled), 6, -1, secs)
+        report("BF-DCQO project, last iteration", from_counts(rec[-1]), 6, -1, 0.0)
 
-    rng = np.random.default_rng(seed)
-    hb = 0.5 * (1 - 2 * x0.astype(float))
-    null_counts = []
-    t = time.perf_counter()
-    for _ in range(6):
-        p1 = np.sin(np.arctan2(1.0, hb) / 2) ** 2
-        Xs = (rng.random((4000, k)) < p1).astype(np.int64)
-        keys, cs = np.unique(Xs @ pw, return_counts=True)
-        null_counts.append(dict(zip(keys.tolist(), cs.tolist(), strict=True)))
-        Xb = X[keys].astype(float)
-        e = e0[keys]
-        f = feas[keys]
-        if f.any():
-            fi = np.flatnonzero(f)
-            order = fi[np.argsort(e[fi])]
-            cum = np.cumsum(cs[order])
-            sel = order[: max(1, int(np.searchsorted(cum, 0.1 * cum[-1])) + 1)]
-            w = cs[sel] / cs[sel].sum()
-            hb = w @ (1 - 2 * Xb[sel])
-    pooled = {}
-    for c in null_counts:
-        for key, v in c.items():
-            pooled[key] = pooled.get(key, 0) + v
-    report("null model (project loop, no circuit)", from_counts(pooled), 0, 0,
-           time.perf_counter() - t)
+    if C.RUN["null_model"]:
+        rng = np.random.default_rng(seed)
+        hb = C.BF_PROJECT["warm"] * (1 - 2 * x0.astype(float))
+        null_counts = []
+        t = time.perf_counter()
+        for _ in range(C.BF_PROJECT["n_iter"]):
+            p1 = np.sin(np.arctan2(C.BF_PROJECT["hx"], hb) / 2) ** 2
+            Xs = (rng.random((C.BF_PROJECT["shots"], k)) < p1).astype(np.int64)
+            keys, cs = np.unique(Xs @ pw, return_counts=True)
+            null_counts.append(dict(zip(keys.tolist(), cs.tolist(), strict=True)))
+            Xb = X[keys].astype(float)
+            e = e0[keys]
+            f = feas[keys]
+            if f.any():
+                fi = np.flatnonzero(f)
+                order = fi[np.argsort(e[fi])]
+                cum = np.cumsum(cs[order])
+                sel = order[: max(1, int(np.searchsorted(cum, C.BF_PROJECT["top"] * cum[-1])) + 1)]
+                w = cs[sel] / cs[sel].sum()
+                hb = w @ (1 - 2 * Xb[sel])
+        pooled = {}
+        for c in null_counts:
+            for key, v in c.items():
+                pooled[key] = pooled.get(key, 0) + v
+        report("null model (project loop, no circuit)", from_counts(pooled), 0, 0,
+               time.perf_counter() - t)
 
     # --- toolkit BF-DCQO and digitized annealing (quantum_compare.py)
-    t = time.perf_counter()
-    r = run_bf_dcqo(q, n_iter=10, shots=1000, seed=seed)
-    prob = np.mean([np.abs(bf_dcqo_state(q, hb)) ** 2 for hb in r.biases], axis=0)
-    report("BF-DCQO (10 iterations)", prob, 10, 8 * E, time.perf_counter() - t)
-    report("BF-DCQO last iteration", np.abs(bf_dcqo_state(q, r.biases[-1])) ** 2, 10, 8 * E, 0.0)
-    report("DCQO, no bias", np.abs(bf_dcqo_state(q, np.zeros(k))) ** 2, 1, 8 * E, 0.0)
-    t = time.perf_counter()
-    report("digitized annealing K=50", np.abs(digitized_annealing_state(q)) ** 2, 1, 100 * E,
-           time.perf_counter() - t)
+    if C.RUN["bf_dcqo"]:
+        t = time.perf_counter()
+        r = run_bf_dcqo(q, n_iter=TK["n_iter"], shots=TK["shots"], seed=seed)
+        prob = np.mean([np.abs(bf_dcqo_state(q, hb)) ** 2 for hb in r.biases], axis=0)
+        report("BF-DCQO (10 iterations)", prob, 10, 8 * E, time.perf_counter() - t)
+        report("BF-DCQO last iteration", np.abs(bf_dcqo_state(q, r.biases[-1])) ** 2,
+               10, 8 * E, 0.0)
+        report("DCQO, no bias", np.abs(bf_dcqo_state(q, np.zeros(k))) ** 2, 1, 8 * E, 0.0)
+    if C.RUN["quantum_annealing"]:
+        t = time.perf_counter()
+        report("digitized annealing K=50", np.abs(digitized_annealing_state(q)) ** 2, 1, 100 * E,
+               time.perf_counter() - t)
 
     # --- variational and feedback methods
-    for p in (1, 3):
+    if C.RUN["other_quantum"]:
+        for p in (1, 3):
+            t = time.perf_counter()
+            r = run_qaoa(q, p=p, shots=SHOTS_FINAL, maxiter=MAXITER, seed=seed)
+            report(f"QAOA p={p}", from_counts(r.counts), r.n_evals, 2 * E * p,
+                   time.perf_counter() - t)
         t = time.perf_counter()
-        r = run_qaoa(q, p=p, shots=SHOTS_FINAL, maxiter=MAXITER, seed=seed)
-        report(f"QAOA p={p}", from_counts(r.counts), r.n_evals, 2 * E * p, time.perf_counter() - t)
-    t = time.perf_counter()
-    r = run_qaoa(q, p=3, shots=SHOTS_FINAL, maxiter=MAXITER, seed=seed, cvar_alpha=0.1)
-    report("CVaR-QAOA p=3", from_counts(r.counts), r.n_evals, 6 * E, time.perf_counter() - t)
-    t = time.perf_counter()
-    r = run_warm_start_qaoa(q, p=1, shots=SHOTS_FINAL, maxiter=MAXITER, seed=seed)
-    report("warm-start QAOA p=1", from_counts(r.counts), r.n_evals, 2 * E, time.perf_counter() - t)
-    t = time.perf_counter()
-    r = run_rqaoa(q, n_cutoff=6, p=1, maxiter=MAXITER, seed=seed)
-    key = int("".join(str(int(v)) for v in r.__dict__.get("best_x", getattr(r, "x", []))), 2)
-    one = np.zeros(2**k)
-    one[key] = 1.0
-    report("RQAOA (single answer)", one, -1, 2 * E, time.perf_counter() - t)
+        r = run_qaoa(q, p=3, shots=SHOTS_FINAL, maxiter=MAXITER, seed=seed, cvar_alpha=0.1)
+        report("CVaR-QAOA p=3", from_counts(r.counts), r.n_evals, 6 * E, time.perf_counter() - t)
+        t = time.perf_counter()
+        r = run_warm_start_qaoa(q, p=1, shots=SHOTS_FINAL, maxiter=MAXITER, seed=seed)
+        report("warm-start QAOA p=1", from_counts(r.counts), r.n_evals, 2 * E,
+               time.perf_counter() - t)
+        t = time.perf_counter()
+        r = run_rqaoa(q, n_cutoff=6, p=1, maxiter=MAXITER, seed=seed)
+        key = int("".join(str(int(v)) for v in r.__dict__.get("best_x", getattr(r, "x", []))), 2)
+        one = np.zeros(2**k)
+        one[key] = 1.0
+        report("RQAOA (single answer)", one, -1, 2 * E, time.perf_counter() - t)
 
-    # --- fixed-k XY mixer (budget as cell count), k around the optimum's cell count
-    kk = [v for v in (k_opt - 1, k_opt, k_opt + 1) if 0 < v < k]
-    for qq, label in ((q0, "XY-QAOA p=2, no penalty"), (q, "XY-QAOA p=2, penalty")):
-        per_k, evals = {}, 0
-        t = time.perf_counter()
+        # --- fixed-k XY mixer (budget as cell count), k around the optimum's cell count
+        kk = [v for v in (k_opt - 1, k_opt, k_opt + 1) if 0 < v < k]
+        for qq, label in ((q0, "XY-QAOA p=2, no penalty"), (q, "XY-QAOA p=2, penalty")):
+            per_k, evals = {}, 0
+            t = time.perf_counter()
+            for v in kk:
+                r = run_xy_qaoa(qq, [list(range(k))], p=2, shots=SHOTS_FINAL, maxiter=MAXITER,
+                                seed=seed, hamming=[v])
+                per_k[v] = from_counts(r.counts)
+                evals += r.n_evals
+                report(f"{label} k={v}", per_k[v], r.n_evals, 2 * E * 2 + 8 * k, 0.0)
+            report(f"{label} sweep k={kk[0]}..{kk[-1]}", np.mean(list(per_k.values()), axis=0),
+                   evals, 2 * E * 2 + 8 * k, time.perf_counter() - t)
         for v in kk:
-            r = run_xy_qaoa(qq, [list(range(k))], p=2, shots=SHOTS_FINAL, maxiter=MAXITER,
-                            seed=seed, hamming=[v])
-            per_k[v] = from_counts(r.counts)
-            evals += r.n_evals
-            report(f"{label} k={v}", per_k[v], r.n_evals, 2 * E * 2 + 8 * k, 0.0)
-        report(f"{label} sweep k={kk[0]}..{kk[-1]}", np.mean(list(per_k.values()), axis=0),
-               evals, 2 * E * 2 + 8 * k, time.perf_counter() - t)
-    for v in kk:
-        shell = (X.sum(1) == v).astype(float)
-        report(f"uniform random at k={v}", shell / shell.sum(), 0, 0, 0.0)
+            shell = (X.sum(1) == v).astype(float)
+            report(f"uniform random at k={v}", shell / shell.sum(), 0, 0, 0.0)
 
     # --- slowest last, so everything else is saved first
-    t = time.perf_counter()
-    r = run_falqon(q, n_layers=30, dt=0.1, shots=SHOTS_FINAL, seed=seed)
-    report("FALQON 30 layers", from_counts(r.counts), 30, 60 * E, time.perf_counter() - t)
+    if C.RUN["falqon"]:
+        t = time.perf_counter()
+        r = run_falqon(q, n_layers=C.OTHER_QUANTUM["falqon_layers"],
+                       dt=C.OTHER_QUANTUM["falqon_dt"], shots=SHOTS_FINAL, seed=seed)
+        report("FALQON 30 layers", from_counts(r.counts), 30, 60 * E, time.perf_counter() - t)
 
 
 if __name__ == "__main__":
@@ -357,4 +372,5 @@ if __name__ == "__main__":
         record()
     else:
         compare(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4],
-                [b for b in sys.argv[5].split(",") if b] if len(sys.argv) > 5 else [])
+                [b for b in sys.argv[5].split(",") if b] if len(sys.argv) > 5
+                else list(C.BACKENDS))

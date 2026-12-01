@@ -45,7 +45,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 os.environ.setdefault("KBW_PB", "false")
-K_SLACK = 10
+import config as C  # noqa: E402
+
+K_SLACK = C.KET_SA["k_slack"]
 
 
 # ---------------------------------------------------------------- the Ket Hamiltonian
@@ -111,7 +113,7 @@ def slack_min_penalty(cost, B, X, K=K_SLACK):
 
 def exact_A(e0, pen, kstar, grid=None):
     """Smallest A on the grid with argmin(e0 + A pen) == kstar (None if none)."""
-    grid = np.geomspace(1e-2, 1e7, 181) if grid is None else grid
+    grid = C.geomspace(C.KET_SA["slack_A_grid"]) if grid is None else grid
     return next((float(A) for A in grid if int(np.argmin(e0 + A * pen)) == kstar), None)
 
 
@@ -127,7 +129,7 @@ def _run(args):
     return int(state), float(e), time.perf_counter() - t
 
 
-def _t_accept(a, W, seed=0, p=0.8):
+def _t_accept(a, W, seed=0, p=C.KET_SA["t_accept"]):
     """Temperature at which the mean uphill single-flip move is accepted with probability p."""
     rng = np.random.default_rng(seed)
     Ws = np.triu(W, 1) + np.triu(W, 1).T
@@ -144,7 +146,7 @@ def schedule(a, W, n_total, kind, sweeps, obj=None):
     if kind == "default":
         return 1000.0, 0.01, 0.99
     T0 = _t_accept(a, W)
-    Tf = (_t_accept(*obj) if obj is not None else T0) / 1000
+    Tf = (_t_accept(*obj) if obj is not None else T0) / C.KET_SA["t_ratio"]
     steps = max(1, sweeps * n_total)
     return T0, Tf, float((Tf / T0) ** (1 / steps))
 
@@ -210,8 +212,8 @@ def tune(conserv, data, tier, runs, workers):
     feas = X @ inst.c <= inst.B + 1e-9
     kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
     opt = float(e0[kstar])
-    near = feas & (e0 <= opt + 0.01 * abs(opt))
-    mu = next(float(m) for m in np.geomspace(0.01, 100, 41)
+    near = feas & (e0 <= opt + C.NEAR_TOL * abs(opt))
+    mu = next(float(m) for m in C.geomspace(C.MU_GRID_SMALL_MEDIUM)
               if feas[np.argmin(e0 + m * (X @ inst.c) / inst.B)])
     A = exact_A(e0, slack_min_penalty(inst.c, inst.B, X), kstar)
     print(f"{tier}: n={n} mu={mu:.3g} exact slack A={A}", flush=True)
@@ -256,10 +258,10 @@ def chunks(runs, workers, enc, kind, sweeps):
         feas = X @ cost <= B + 1e-6
         kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
         opt = float(e0[kstar])
-        near = feas & (e0 - opt <= 0.01 * abs(opt + const))
+        near = feas & (e0 - opt <= C.NEAR_TOL * abs(opt + const))
         if enc == "lagrange":
             scale = max(np.abs(a).max(), np.abs(W).max())
-            mus = scale * np.geomspace(1e-2, 1e3, 61)
+            mus = scale * C.geomspace(C.MU_GRID_CHUNK)
             val = next((float(m) for m in mus if feas[np.argmin(e0 + m * (X @ cost) / B)]),
                        float(mus[-1]))
         else:
@@ -300,7 +302,7 @@ def fow(spec, workers, enc, sweeps, per_chunk):
                 scale = max(np.abs(a).max(), np.abs(W).max())
                 X = all_x(n)
                 e0 = qubo_energy(a, W, 0.0, X)
-                mus = scale * np.geomspace(1e-2, 1e3, 61)
+                mus = scale * C.geomspace(C.MU_GRID_CHUNK)
                 val = next((float(m) for m in mus if X[np.argmin(e0 + m * (X @ cost) / B)]
                             @ cost <= B + 1e-6), float(mus[-1]))
                 a2, W2, c2 = lagrange(a, W, cost, B, val)
@@ -308,7 +310,7 @@ def fow(spec, workers, enc, sweeps, per_chunk):
                 a2, W2, c2 = slack(a, W, cost, B, fow.A)
             ham = KetIsing(a2, W2, c2)
             nt = len(a2)
-            sched = schedule(a2, W2, nt, "tuned", sweeps, (a, W))
+            sched = schedule(a2, W2, nt, C.KET_SA["schedule"], sweeps, (a, W))
             res = run_many(ham, nt, sched, per_chunk, workers, run * 1000 + next(calls))
             best_x = np.asarray(x0, bool)
             best_E = float(best_x @ S @ best_x + lin @ best_x) if cost @ best_x <= B + 1e-6 \
@@ -333,17 +335,18 @@ def fow(spec, workers, enc, sweeps, per_chunk):
                     **describe(fw, fw.x.copy())))
 
 
-fow.A = 1e3  # slack penalty for chunks inside Fog of War (set from the chunk study)
+fow.A = C.KET_SA["slack_A_large"]  # slack penalty for chunks inside Fog of War
 
 
-def numpy_sa_min(a, W, restarts=64, sweeps=200, seed=0):
+def numpy_sa_min(a, W, restarts=C.KET_SA["pick_mu_restarts"],
+                 sweeps=C.KET_SA["pick_mu_sweeps"], seed=0):
     """Best state of a fast vectorised SA on E = a.x + x^T triu(W) x (to pick mu on 200 cells)."""
     rng = np.random.default_rng(seed)
     n = len(a)
     Ws = np.triu(W, 1) + np.triu(W, 1).T
     xs = rng.integers(0, 2, (restarts, n)).astype(float)
     T0 = _t_accept(a, W)
-    for T in np.geomspace(T0, T0 / 1000, sweeps):
+    for T in np.geomspace(T0, T0 / C.KET_SA["t_ratio"], sweeps):
         for i in rng.permutation(n):
             dE = (1 - 2 * xs[:, i]) * (a[i] + xs @ Ws[i])
             acc = rng.random(restarts) < np.exp(np.minimum(0.0, -dE / T))
@@ -355,11 +358,11 @@ def numpy_sa_min(a, W, restarts=64, sweeps=200, seed=0):
 def pick_mu_whole(a, W, cost, B):
     """Smallest mu (grid) whose penalty minimum, estimated by numpy_sa_min, is within budget."""
     scale = max(np.abs(a).max(), np.abs(W).max())
-    for m in scale * np.geomspace(1e-2, 1e3, 31):
+    for m in scale * C.geomspace(C.MU_GRID_WHOLE_MAP):
         x = numpy_sa_min(a + m * cost / B, W)
         if cost @ x <= B + 1e-6:
             return float(m)
-    return float(scale * 1e3)
+    return float(scale * C.MU_GRID_WHOLE_MAP[1])
 
 
 def whole(runs, workers, enc, sweeps):
@@ -378,7 +381,7 @@ def whole(runs, workers, enc, sweeps):
     else:
         a2, W2, c2 = slack(a, W, cost, B, whole.A)
     nt, n = len(a2), len(a)
-    sched = schedule(a2, W2, nt, "tuned", sweeps, (a, W))
+    sched = schedule(a2, W2, nt, C.KET_SA["schedule"], sweeps, (a, W))
     t = time.perf_counter()
     res = run_many(KetIsing(a2, W2, c2), nt, sched, runs, workers, 7)
     for r, (s, e, secs) in enumerate(res):
@@ -391,19 +394,27 @@ def whole(runs, workers, enc, sweeps):
                     wall_seconds=round(time.perf_counter() - t, 1), **describe(fw, x)))
 
 
-whole.A, whole.mu = 1e3, None  # A from the chunk study; mu picked by pick_mu_whole
+whole.A, whole.mu = C.KET_SA["slack_A_large"], C.KET_SA["mu_whole_map"]
+
+def _arg(i, default, cast=str):
+    """Optional positional argument i; src/config.py value when it is missing."""
+    return cast(sys.argv[i]) if len(sys.argv) > i else default
+
 
 if __name__ == "__main__":
-    job = sys.argv[1]
+    job, K = sys.argv[1], C.KET_SA
     if job == "tune":
-        tune(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), int(sys.argv[6]))
+        tune(sys.argv[2], sys.argv[3], sys.argv[4], _arg(5, K["runs"], int),
+             _arg(6, K["workers"], int))
     elif job == "chunks":
-        chunks(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], int(sys.argv[6]))
+        chunks(_arg(2, K["runs"], int), _arg(3, K["workers"], int), _arg(4, K["encoding"]),
+               _arg(5, K["schedule"]), _arg(6, K["sweeps"], int))
     elif job == "fow":
-        if len(sys.argv) > 7:
-            fow.A = float(sys.argv[7])
-        fow(sys.argv[2], int(sys.argv[3]), sys.argv[4], int(sys.argv[5]), int(sys.argv[6]))
+        fow.A = _arg(7, fow.A, float)
+        fow(_arg(2, "0:3"), _arg(3, K["workers"], int), _arg(4, K["encoding"]),
+            _arg(5, K["sweeps"], int), _arg(6, K["runs_per_chunk"], int))
     elif job == "whole":
         if len(sys.argv) > 6:
             whole.A = whole.mu = float(sys.argv[6])
-        whole(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], int(sys.argv[5]))
+        whole(_arg(2, K["workers"], int), _arg(3, K["workers"], int), _arg(4, K["encoding"]),
+              _arg(5, K["whole_map_sweeps"], int))

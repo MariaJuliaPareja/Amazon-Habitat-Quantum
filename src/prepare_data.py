@@ -28,6 +28,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import config as C
+
 HABITATS = ["forest", "flooded_forest", "wetland", "grassland", "savanna"]
 CELL_AREA_HA = 3600.0  # ~36 km2 hexagon
 
@@ -272,9 +274,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("instance", type=Path, help="folder with cells.csv [+ meta.json]")
     ap.add_argument("--out", type=Path, default=Path("data/processed"))
-    ap.add_argument("--beta", type=float, default=0.1, help="free-free adjacency reward")
-    ap.add_argument("--gamma", type=float, default=0.1, help="reward per protected neighbour")
+    ap.add_argument("--beta", type=float, default=None,
+                    help="free-free adjacency reward (default: src/config.py for this tier)")
+    ap.add_argument("--gamma", type=float, default=None,
+                    help="reward per protected neighbour (default: src/config.py)")
     args = ap.parse_args()
+    tier = C.HAMILTONIAN.get(args.instance.name, C.HAMILTONIAN["large"])
+    args.beta = tier["beta"] if args.beta is None else args.beta
+    args.gamma = tier["gamma"] if args.gamma is None else args.gamma
 
     name = args.instance.name
     out = args.out / name
@@ -300,7 +307,8 @@ def main():
 
     used_D = None
     if meta:
-        Q, offset, used_D = build_objective(df, graph, meta, args.beta, args.gamma)
+        Q, offset, used_D = build_objective(df, graph, meta, args.beta, args.gamma,
+                                            clip=tier["clip_area"])
         free = graph["free_cells"]
         np.savez(out / "problem.npz", Q=Q, offset=offset,
                  cost=df.loc[free, "cost"].to_numpy(dtype=float),

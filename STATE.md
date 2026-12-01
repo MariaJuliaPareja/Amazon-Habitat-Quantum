@@ -6,6 +6,31 @@ Updated 2026-11-30 by Kevin (branch `kevin`). Tags: [measured] from a script or 
 The organisers' data used for this update (official `meta.json` for small and medium, and
 `data/processed/`) was kept out of the repository due to privacy concerns (see section 5).
 
+## 0. Parameters: `src/config.py` (2026-12-01)
+
+Every parameter and switch now lives in `src/config.py`; the scripts read it. The Hamiltonian,
+with its values in the units of the formula:
+
+    H(x) = sum_h (1 - u_h)^2 - BETA sum_{(i,j) in E} x_i x_j - GAMMA sum_i p_i x_i + MU sum_i c_i x_i / B
+
+| size | BETA | GAMMA | cap a_ih at D_h | MU |
+|---|---|---|---|---|
+| small (12 cells) | 0.10 | 0.10 | no | per instance: smallest grid value whose minimum is within budget |
+| medium (20 cells) | 0.10 | 0.10 | no | same |
+| large (200 cells) | 0.05 | 0.05 | yes | same, per chunk |
+
+Small and medium therefore do **not** share the large weights; a rerun of large at 0.10 is open.
+The small/medium code evaluates H/2 (same plans and per-shot results), so it uses BETA/2
+internally; earlier text in this file that says "beta = gamma = 0.05" for small/medium means that
+half-scale value. Refactor check [measured]: model coefficients for small and medium, and the
+exact Fog of War result on large (H = -1.87385), are identical before and after.
+`src/prepare_data.py` now also takes its weights and the cap from the config (small/medium: no
+cap), so a regenerated `data/processed/*/problem.npz` (local only, not used by the results) differs
+from the old one on medium.
+
+Switches in `config.RUN` choose the methods of `scripts/large_compare.py` (reduced scope: BF-DCQO,
+Ket SA, null model on; FALQON, classical SA, quantum annealing, other quantum methods off).
+
 ## 1. Where things stand
 
 | Piece | Status | Where |
@@ -15,7 +40,7 @@ The organisers' data used for this update (official `meta.json` for small and me
 | Exact constrained optimum, small and medium | done by enumeration [measured] | section 3 |
 | Fog-of-War explorer (PFS discover, swap cells, budget cap, fill) | done, exact chunk solver | `src/fog_of_war_demo.py` |
 | BF-DCQO in Ket, chunk hook | done | `src/bf_dcqo.py` |
-| BF-DCQO vs brute force on `large` chunks | script exists; README claim 5/6 warm, 6/6 cold [unverified, not re-run here] | `tests/test_bf_dcqo.py` |
+| BF-DCQO vs brute force on `large` chunks | rerun 2026-12-01 after the config refactor: exact optimum 5/6 warm, 6/6 cold [measured] | `python tests/test_bf_dcqo.py` |
 | Full Fog-of-War with BF-DCQO on `large` | done, 5 runs, with null model, exact chunks and global SA [measured] | section 3b, `results/large_benchmark.csv` |
 | Quantum-method comparison on small (3 seeds) and medium (seed 0), per-shot metrics | done [measured] | `results/cmp_*.csv`, `scripts/quantum_compare.py` |
 | HUBO (higher-power budget penalty) check | done [measured] | `results/hubo_small.csv`, `scripts/hubo_*.py` |
