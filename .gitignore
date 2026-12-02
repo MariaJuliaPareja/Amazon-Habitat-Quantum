@@ -23,5 +23,8 @@ data/processed/
 results/*.npy
 results/*.pkl
 
+# Organisers' small/medium budget and targets, extracted only for the audit.
+results/unified/private/
+
 # OS
 .DS_Store
