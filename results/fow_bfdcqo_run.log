@@ -1,0 +1,6 @@
+official budget B = 74,157.9; mu = 2.362
+final H = -1.7941; budget used 99.7%; protected by us: 18 cells; visible 157/200
+{'forest': '61%', 'flooded_forest': '91%', 'wetland': '89%', 'grassland': '101%'}
+exported 27 steps -> results/fow_bfdcqo_0.json
+export final H = -1.7941; gap to optimum 4.98%; budget 99.7%
+{'forest': '61.1%', 'flooded_forest': '91.3%', 'wetland': '88.7%', 'grassland': '101.2%'}
