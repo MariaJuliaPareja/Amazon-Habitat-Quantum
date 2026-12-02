@@ -40,7 +40,10 @@ Results [measured]; files in `results/final/`, figures in `figures/final/`:
   Pegasus P16 (largest clique 180) or Zephyr Z12; an ideal Zephyr Z15 holds it with 2,800 qubits
   and chains up to 14 (`qa_embedding.csv`, offline, no QPU). QAOA: 200 qubits not simulable.
 - Backends: BF-DCQO on Ket, Qiskit Aer and myQLM give the same states (fidelity >= 0.9999997);
-  Qiskit Aer is fastest. QAOA on Ket and Qiskit Aer: `backend_qaoa.csv`.
+  Qiskit Aer is fastest. QAOA (120 evaluations, 200,000 final shots) on Ket and Qiskit Aer
+  (`backend_qaoa.csv`): small 10.5 s vs 5.6 s, P(opt) 0.0109 vs 0.0107, TVD 0.034; medium
+  304.5 s vs 1867.2 s, P(opt) 7.6e-4 vs 8.1e-4, TVD 0.167. The COBYLA path differs between
+  simulators. Laptop wall times with other jobs running at the same time: indicative only.
 
 Fixed overnight: (1) the large-map SA H = +1.15 of the teammates' run comes from MU = 6.94 (too
 high: the plan spends 29 % of B); (2) dwave-samplers with `seed=0` returned 1000 identical reads

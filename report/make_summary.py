@@ -237,8 +237,9 @@ page2 = [
         f"{fid:.7f} or better; at 20 qubits one state takes {t20['qiskit']:.1f} s (Qiskit Aer), "
         f"{t20['ket']:.1f} s (Ket), {t20['qlm']:.1f} s (myQLM) on the team server. [measured]",
         f"Repo CVaR-QAOA on Ket and Qiskit Aer: {backend_qaoa_text()}. TVD = total variation "
-        "distance between the final distributions; the COBYLA training path differs slightly "
-        "between simulators. [measured]",
+        "distance between the final distributions; the COBYLA training path differs between "
+        "simulators. Laptop wall times with other jobs running at the same time: indicative "
+        "only. [measured]",
         "QA: the QPU runs are the teammates' (1000 reads, 50 us; summaries only, no raw samples, "
         "re-scored here). No new QPU calls were made. [measured]",
     ], body),
