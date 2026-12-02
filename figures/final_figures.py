@@ -5,7 +5,7 @@ and results/olp_timing.csv. Writes figures/final/*.png:
   f1_pershot.png    P(optimum) and P(within budget) per sample, four methods x three instances
   f2_large_map.png  200-cell map: gap of the final plan to the certified optimum, one dot per run
   f3_duality.png    medium: every plan's H against budget share; why a price on cost misleads
-  f4_backends.png   time per circuit vs qubits on Ket, Qiskit Aer, myQLM (+ QAOA Ket vs Qiskit)
+  f4_backends.png   BF-DCQO time per state on Ket, Qiskit Aer, myQLM; QAOA per evaluation
   f5_maps.png       large map: certified optimum, best BF-DCQO plan, best SA plan
 Colours: categorical slots 1-4 of the dataviz reference palette, one per method, fixed order.
 
@@ -24,7 +24,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.patches import RegularPolygon
+from matplotlib.patches import FancyBboxPatch, RegularPolygon
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -32,13 +32,29 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from unified_score import Tier  # noqa: E402
 
 FIN, OUT = ROOT / "results/final", ROOT / "figures/final"
-COL = {"SA": "#257de0", "QA": "#f47230", "QAOA": "#00b894", "BF-DCQO": "#f2a600"}
-INK, MUTED, GRID, REF = "#191919", "#666666", "#e6e6e6", "#8c8c8c"
+# Style of viewer/index.html: warm paper, cards with a thin rounded border, Okabe-Ito colours
+# with dark outlines, Segoe UI.
+COL = {"SA": "#0072B2", "QA": "#CC79A7", "QAOA": "#009E73", "BF-DCQO": "#E69F00"}
+INK, MUTED, GRID, REF = "#1F2328", "#5B6169", "#E3DED4", "#8A8F96"
+CARD, LINE, PAPER = "#FFFCF8", "#E3DED4", "#F4F1EA"
+MAP = {"protected": "#1E4D32", "free": "#F4F0E6", "free_edge": "#D9D3C7", "other": "#C5C8CE"}
 METHODS = ("SA", "QA", "QAOA", "BF-DCQO")
-plt.rcParams.update({"font.size": 9, "axes.edgecolor": "#bbbbbb", "axes.labelcolor": INK,
+plt.rcParams.update({"font.family": ["Segoe UI", "DejaVu Sans"], "font.size": 9,
+                     "text.color": INK, "axes.edgecolor": LINE, "axes.labelcolor": MUTED,
+                     "axes.facecolor": CARD, "figure.facecolor": CARD,
                      "xtick.color": MUTED, "ytick.color": MUTED, "axes.titleweight": "bold",
-                     "axes.titlesize": 10, "axes.titlelocation": "left",
-                     "axes.spines.top": False, "axes.spines.right": False})
+                     "axes.titlesize": 11, "axes.titlelocation": "left", "axes.titlepad": 8,
+                     "axes.titlecolor": INK, "axes.spines.top": False,
+                     "axes.spines.right": False, "legend.labelcolor": INK})
+
+
+def _save(fig, name):
+    """Save as a viewer card: rounded border on the paper colour."""
+    fig.patch.set_facecolor(PAPER)
+    fig.patches.append(FancyBboxPatch((0.004, 0.006), 0.992, 0.988, transform=fig.transFigure,
+                                      boxstyle="round,pad=0,rounding_size=0.018",
+                                      facecolor=CARD, edgecolor=LINE, lw=1.2, zorder=-10))
+    fig.savefig(OUT / name, dpi=200, facecolor=PAPER)
 
 
 def _grid(ax, axis="y"):
@@ -66,7 +82,7 @@ def f1():
                     continue
                 base = 1e-7 if col == "p_opt" else 0
                 ax.bar(x, v - base, w * 0.9, bottom=base, color=COL[m],
-                       edgecolor="white", lw=1)
+                       edgecolor=INK, lw=0.7)
         if col == "p_opt":
             ax.set_yscale("log")
             ax.set_ylim(1e-7, 0.1)
@@ -89,7 +105,7 @@ def f1():
     fig.legend(handles=handles, ncol=7, frameon=False, fontsize=7.5, loc="lower center",
                bbox_to_anchor=(0.5, 0.0), handlelength=1.4, columnspacing=1.2)
     fig.tight_layout(rect=(0, 0.07, 1, 1))
-    fig.savefig(OUT / "f1_pershot.png", dpi=200)
+    _save(fig, "f1_pershot.png")
     plt.close(fig)
 
 
@@ -117,7 +133,7 @@ def f2():
                         color=COL[fam], arrowprops=dict(arrowstyle="->", color=COL[fam]))
             continue
         jitter = np.linspace(-0.15, 0.15, len(g)) if len(g) > 1 else [0]
-        ax.scatter(g, y + np.asarray(jitter), s=40, color=COL[fam], edgecolor="white", lw=1.5,
+        ax.scatter(g, y + np.asarray(jitter), s=46, color=COL[fam], edgecolor=INK, lw=0.8,
                    zorder=3)
         ax.vlines(med, y - 0.3, y + 0.3, color=INK, lw=1.5)
         ax.text(med + 0.15, y + 0.2, f"median {med:.1f} % ({len(g)} runs)", fontsize=7.5,
@@ -135,7 +151,7 @@ def f2():
     ax.set_title("Large map, 200 cells: quality of the final plan (one dot per run)")
     _grid(ax, "x")
     fig.tight_layout(rect=(0, 0.1, 1, 1))
-    fig.savefig(OUT / "f2_large_map.png", dpi=200)
+    _save(fig, "f2_large_map.png")
     plt.close(fig)
 
 
@@ -149,9 +165,9 @@ def f3():
     pick = rng.choice(len(H), 60000, replace=False)
     fig, ax = plt.subplots(figsize=(5.2, 3.2))
     ok = spend[pick] <= 1
-    ax.scatter(spend[pick][ok], H[pick][ok], s=2, color="#b9b9b9", lw=0, rasterized=True,
+    ax.scatter(spend[pick][ok], H[pick][ok], s=2, color="#B8B1A4", lw=0, rasterized=True,
                label="plans within budget (sample)")
-    ax.scatter(spend[pick][~ok], H[pick][~ok], s=2, color="#e3e3e3", lw=0, rasterized=True,
+    ax.scatter(spend[pick][~ok], H[pick][~ok], s=2, color="#E6E0D4", lw=0, rasterized=True,
                label="over budget")
     mu = info["mu_H_units"]
     xs = np.linspace(0.3, 1.6, 10)
@@ -160,8 +176,9 @@ def f3():
             label=f"price line, slope -mu ({mu:.2f})")
     opt = e["kstar"]
     sa = t.x_of([798, 799, 800, 801, 803])
-    ax.plot(spend[opt], H[opt], "*", ms=13, color=INK, label="optimal plan within budget")
-    ax.plot(sa @ t.cost / t.B, t.H(sa)[0], "o", ms=8, color=COL["SA"], mec="white",
+    ax.plot(spend[opt], H[opt], "*", ms=15, color="#F2C14E", mec=INK, mew=0.8,
+            label="optimal plan within budget")
+    ax.plot(sa @ t.cost / t.B, t.H(sa)[0], "o", ms=8, color=COL["SA"], mec=INK, mew=0.8,
             label="where SA lands")
     ax.axvline(1, color=REF, lw=1)
     ax.text(1.01, -0.9, "budget", fontsize=7.5, color=MUTED)
@@ -171,42 +188,55 @@ def f3():
     ax.set_ylabel("H (lower is better)")
     ax.set_title("Medium: a price on cost favours a cheaper plan")
     ax.legend(fontsize=6.5, frameon=False, loc="upper right", markerscale=1)
+    for h in ax.get_legend().legend_handles[:2]:
+        h.set_sizes([16])
     _grid(ax)
     fig.tight_layout()
-    fig.savefig(OUT / "f3_duality.png", dpi=200)
+    _save(fig, "f3_duality.png")
     plt.close(fig)
 
 
 def f4():
     tm = pd.read_csv(ROOT / "results/olp_timing.csv")
-    fig, ax = plt.subplots(figsize=(5.0, 3.2))
-    style = {"ket": ("Ket", "#257de0", "o"), "qiskit": ("Qiskit Aer", "#f47230", "s"),
-             "qlm": ("myQLM", "#00b894", "^")}
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(10, 3.2))
+    style = {"ket": ("Ket", "#0072B2", "o"), "qiskit": ("Qiskit Aer", "#D55E00", "s"),
+             "qlm": ("myQLM", "#009E73", "^")}
     for b, (lab, c, mk) in style.items():
         d = tm[tm.backend == b].sort_values("n")
-        ax.plot(d.n, d.seconds_median, marker=mk, color=c, lw=2, ms=6, label=f"{lab} (BF-DCQO)")
+        ax.plot(d.n, d.seconds_median, marker=mk, color=c, lw=2, ms=6, mec=INK, mew=0.7, label=lab)
         ax.text(d.n.iloc[-1] + 0.3, d.seconds_median.iloc[-1], lab, fontsize=7.5, color=INK,
                 va="center")
-    p = FIN / "backend_qaoa.csv"
+    ax.set_yscale("log")
+    ax.set_xlim(11, 25)
+    ax.set_xlabel("qubits")
+    ax.set_ylabel("seconds per state")
+    ax.set_title("BF-DCQO: one state (team server, 2 threads)")
+    ax.text(24.7, ax.get_ylim()[0] * 1.3, f"states agree to fidelity >= "
+            f"{tm.fidelity_vs_ket.min():.7f}", fontsize=7, color=MUTED, ha="right")
+    _grid(ax)
+    p = FIN / "backend_qaoa_eval.csv"
     if p.exists():
         q = pd.read_csv(p)
-        for b, (lab, c, mk) in style.items():
-            d = q[q.backend == b]
-            if len(d):
-                per = d.seconds / d.circuit_evals
-                ax.scatter(d.n, per, marker=mk, s=50, facecolor="white", edgecolor=c, lw=1.5,
-                           zorder=4, label=f"{lab} (QAOA p=3, per evaluation)")
-    ax.set_yscale("log")
-    ax.set_xlim(11, 24.5)
-    ax.set_xlabel("qubits")
-    ax.set_ylabel("seconds per circuit (state)")
-    ax.set_title("Same circuit, three simulators")
-    ax.legend(fontsize=6.5, frameon=False, loc="upper left")
-    ax.text(24.3, ax.get_ylim()[0] * 1.3, "BF-DCQO states agree to fidelity >= 0.9999997",
-            fontsize=7, color=MUTED, ha="right")
-    _grid(ax)
+        q = q[q.what.str.startswith("one state")]
+        paths = [("ket", "Ket", "#0072B2"),
+                 ("quantum_info", "Qiskit reference simulator (used by the toolkit)", "#F2B28A"),
+                 ("Aer", "Qiskit Aer (not used in training)", "#D55E00")]
+        w = 0.26
+        for j, (key, lab, c) in enumerate(paths):
+            d = q[q.backend.str.contains(key)].sort_values("n")
+            xs = np.arange(len(d)) + (j - 1) * w
+            bx.bar(xs, d.seconds_median, w * 0.9, color=c, edgecolor=INK, lw=0.7, label=lab)
+            for x, v in zip(xs, d.seconds_median, strict=True):
+                bx.text(x, v * 1.15, f"{v:.2g}", ha="center", fontsize=7, color=INK)
+        bx.set_xticks(range(2), [f"{n} qubits" for n in sorted(q.n.unique())])
+        bx.set_yscale("log")
+        bx.set_ylim(0.01, 100)
+        bx.set_ylabel("seconds per training evaluation")
+        bx.set_title("QAOA p=3: one training evaluation (laptop)")
+        bx.legend(fontsize=6.5, frameon=False, loc="upper left")
+        _grid(bx)
     fig.tight_layout()
-    fig.savefig(OUT / "f4_backends.png", dpi=200)
+    _save(fig, "f4_backends.png")
     plt.close(fig)
 
 
@@ -215,8 +245,8 @@ def f5():
     df = t.df
     lm = pd.read_csv(FIN / "large_map.csv")
     info = json.loads((FIN / "instances.json").read_text())["large"]
-    plans = [("Certified optimum (MILP); SA with the\npenalty tuned for 200 cells finds it too",
-              info["opt_cells"], INK, info["opt_H"])]
+    plans = [("Best possible plan (MILP reference);\nSA with the 200-cell penalty finds it too",
+              info["opt_cells"], "#56B4E9", info["opt_H"])]
     bf = FIN / "large_map_bfdcqo.csv"
     if bf.exists():
         b = pd.read_csv(bf).sort_values("H").iloc[0]
@@ -234,20 +264,21 @@ def f5():
     for ax, (title, cells, c, _) in zip(axes, plans, strict=True):
         sel = set(cells)
         for cid, row in df.iterrows():
-            fc = "#2e6b3a" if row.status == "protected" else (c if cid in sel else "#efefef")
+            fc = MAP["protected"] if row.status == "protected" else (
+                c if cid in sel else MAP["free"])
             if row.status not in ("protected", "free"):
-                fc = "#d0d0d0"
+                fc = MAP["other"]
             ax.add_patch(RegularPolygon((row.x_km, row.y_km), 6, radius=r, orientation=0,
-                                        facecolor=fc, edgecolor="white", lw=0.3))
+                                        facecolor=fc, edgecolor=MAP["free_edge"], lw=0.35))
         ax.set_xlim(xy[:, 0].min() - 2 * r, xy[:, 0].max() + 2 * r)
         ax.set_ylim(xy[:, 1].min() - 2 * r, xy[:, 1].max() + 2 * r)
         ax.set_aspect("equal")
         ax.axis("off")
         ax.set_title(title, fontsize=8.5)
-    fig.text(0.01, 0.01, "dark green: existing reserves; coloured: cells the plan protects; "
-             "light grey: free cells left out.", fontsize=7, color=MUTED)
+    fig.text(0.015, 0.02, "dark green: existing reserves; coloured: cells the plan protects; "
+             "light: free cells left out; grey: towns and mines.", fontsize=7, color=MUTED)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(OUT / "f5_maps.png", dpi=200)
+    _save(fig, "f5_maps.png")
     plt.close(fig)
     del lm
 

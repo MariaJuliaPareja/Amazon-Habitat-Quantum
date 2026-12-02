@@ -13,6 +13,8 @@ python -I scripts/unified_score.py        # one scorer; re-scores every plan, wr
 python -I scripts/sa_dwave.py             # SA: small, medium, 20-cell subproblems, whole map
 python -I scripts/fow_bfdcqo.py 0 qiskit  # BF-DCQO in Fog of War on the 200-cell map (seeds 0-2)
 python -I scripts/backend_qaoa.py <conserv_parent> <data>   # QAOA on Ket and Qiskit Aer
+python -I scripts/backend_qaoa_eval.py <conserv_parent> <data>   # time per QAOA evaluation
+python -I scripts/duality_check.py <conserv_parent> <data>   # no price mu reaches the optimum
 python -I scripts/final_tables.py         # results/final/summary.csv, large_map.csv
 python -I figures/final_figures.py        # figures/final/f1-f5
 python scripts/make_manifest.py           # viewer file list

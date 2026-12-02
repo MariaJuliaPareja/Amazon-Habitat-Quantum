@@ -2142,7 +2142,7 @@ function renderBench() {
     <section class="bcard"><h2>Budget encoding</h2>${budgetHtml}</section>
     <section class="bcard"><h2>Habitat targets</h2>${picker}${hab.svg}<p class="bcaption">${esc(hab.caption)}</p><p class="bnote">Percent of each habitat target (already protected plus cells in the plan). The 100% line is the soft target. Passing it is overshoot, not a requirement. Targets remain soft: this budget cannot meet all four.</p></section>`;
 }
-const FINAL_FILES = ["summary.csv", "large_map.csv", "backend_qaoa.csv"];
+const FINAL_FILES = ["summary.csv", "large_map.csv", "backend_qaoa.csv", "backend_qaoa_eval.csv"];
 const FCOL = {"SA": "#257de0", "QA": "#f47230", "QAOA": "#00b894", "BF-DCQO": "#f2a600", "optimum": "#191919"};
 async function loadFinal() {
   state.final = {loading: true, tables: {}, missing: []};
@@ -2213,7 +2213,9 @@ function renderFinal() {
     <section class="bcard"><h2>Backends</h2>
       <img class="ffig" style="max-width:640px" src="../figures/final/f4_backends.png" alt="Seconds per circuit against qubits for Ket, Qiskit Aer and myQLM">
       ${ftable(T["backend_qaoa.csv"], [["tier", "instance"], ["backend", "backend"], ["method", "method"], ["circuit_evals", "evaluations", "int"], ["seconds", "seconds", "s"], ["p_opt", "P(optimal)", "p"], ["p_feas", "P(within budget)", "p"], ["tvd_vs_ket", "TVD vs Ket", "p"]])}
-      <p class="bnote">All quantum methods (QA, QAOA, BF-DCQO) run as state-vector simulations on a laptop; no quantum hardware was used. SA runs on the CPU (dwave-samplers).</p>
+      <p class="bnote">QAOA timings above: clean rerun on the laptop with nothing else running. Why Ket wins QAOA: the toolkit's Qiskit QAOA trains with Qiskit's reference simulator (quantum_info.Statevector) and uses Aer only for the final sampling. One training evaluation, per simulator path:</p>
+      ${ftable(T["backend_qaoa_eval.csv"], [["n", "qubits", "int"], ["what", "what"], ["backend", "simulator path"], ["seconds_median", "seconds", "s"], ["fidelity_vs_ket", "fidelity vs Ket"]])}
+      <p class="bnote">All quantum methods (QA, QAOA, BF-DCQO) run as state-vector simulations; no quantum hardware was used. SA runs on the CPU (dwave-samplers).</p>
     </section>`;
 }
 function setTab(tab) {

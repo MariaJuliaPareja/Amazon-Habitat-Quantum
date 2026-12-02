@@ -1,9 +1,11 @@
-"""Internal 2-page summary of the final comparison (SA, QA, QAOA, BF-DCQO).
+"""Internal 3-page summary of the final comparison (SA, QA, QAOA, BF-DCQO), written to be read
+before the pitch: the challenge's questions, how we answered them, what the results mean.
 
 Output: report/internal_summary.pdf.
 
-Every number is read from results/final/*.csv or results/olp_timing.csv; figures from
-figures/final/. Run after scripts/final_tables.py and figures/final_figures.py.
+Every number is read from results/final/*.csv, results/olp_timing.csv, results/cmp_*.csv,
+results/large_cmp_*_all.csv, results/alt_ham_pershot.csv or results/classical_large.json;
+figures from figures/final/. Run after scripts/final_tables.py and figures/final_figures.py.
 
 usage: python -I report/make_summary.py
 """
@@ -11,6 +13,7 @@ usage: python -I report/make_summary.py
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pandas as pd
@@ -26,7 +29,6 @@ from reportlab.platypus import (
     SimpleDocTemplate,
     Spacer,
     Table,
-    TableStyle,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +43,11 @@ h1 = ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=13, l
 h2 = ParagraphStyle("h2", parent=body, fontName="Helvetica-Bold", fontSize=9.5, leading=12,
                     spaceBefore=4, spaceAfter=1)
 cell = ParagraphStyle("cell", parent=body, fontSize=7.4, leading=8.8)
+GRID = [("LINEBELOW", (0, 0), (-1, 0), 0.6, colors.black),
+        ("LINEBELOW", (0, 1), (-1, -1), 0.25, colors.HexColor("#cccccc")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]
 
 
 def P(text, style=body):
@@ -54,6 +61,19 @@ def bullets(items, style=body):
 def img(name, width):
     w, h = PILImage.open(FIG / name).size
     return Image(str(FIG / name), width=width, height=width * h / w)
+
+
+def table(rows, widths, header=True):
+    data = [[P(f"<b>{c}</b>" if header and k == 0 else c, cell) for c in r]
+            for k, r in enumerate(rows)]
+    return Table(data, colWidths=[w * mm for w in widths], style=GRID)
+
+
+def side(left, right, wl):
+    """Image (or flowable) on the left, a list of flowables on the right."""
+    return Table([[left, right]], colWidths=[wl * mm, W - wl * mm],
+                 style=[("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 0)])
 
 
 def fp(x):
@@ -70,51 +90,28 @@ def rng(s):
     return f"{s.min():.1f} %" if s.min() == s.max() else f"{s.min():.1f}-{s.max():.1f} %"
 
 
+# ------------------------------------------------------------------ data
 S = pd.read_csv(FIN / "summary.csv")
 L = pd.read_csv(FIN / "large_map.csv")
-B = pd.read_csv(FIN / "backend_qaoa.csv")
+B = pd.read_csv(FIN / "backend_qaoa.csv").set_index(["tier", "backend"])
+EV = pd.read_csv(FIN / "backend_qaoa_eval.csv")
 T = pd.read_csv(ROOT / "results/olp_timing.csv")
 SW = pd.read_csv(FIN / "sa_whole_map.csv")
+CL = json.loads((ROOT / "results/classical_large.json").read_text())
 info = json.loads((FIN / "instances.json").read_text())
 H_star = info["large"]["opt_H"]
 
-INST = [("small", "small (12)"), ("medium", "medium (20)"),
+INST = [("small", "small (12 cells)"), ("medium", "medium (20)"),
         ("large chunks", "large: 20-cell parts")]
-ROWS = [("SA", "dwave-samplers", "SA (dwave-samplers, CPU)"),
-        ("QA", "digitized", "QA simulated (digitized annealing)"),
-        ("QAOA", "CVaR", "QAOA (repo CVaR-QAOA, p=3)"),
-        ("BF-DCQO", "toolkit", "BF-DCQO (toolkit)")]
+ROWS = [("SA", "dwave-samplers", "SA (classical, dwave-samplers)"),
+        ("QA", "digitized", "QA (simulated annealing circuit)"),
+        ("QAOA", "CVaR", "QAOA (CVaR, p = 3)"),
+        ("BF-DCQO", "toolkit", "BF-DCQO")]
 RAND = {"small": 2.0**-12, "medium": 2.0**-20, "large chunks": 2.0**-20}
 
 
-def per_shot_table():
-    data = [[P("<b>method</b>", cell)] + [P(f"<b>{n}</b><br/>P(opt) / P(budget)", cell)
-                                           for _, n in INST]
-            + [P("<b>2-qubit gates</b><br/>per circuit", cell),
-               P("<b>circuits</b><br/>per run", cell)]]
-    for fam, var, name in ROWS:
-        line = [P(name, cell)]
-        gates = evals = ""
-        for i, _ in INST:
-            d = S[(S.family == fam) & S.variant.str.contains(var) & (S.instance == i)]
-            if d.empty:
-                line.append(P("not run", cell))
-                continue
-            r = d.iloc[0]
-            line.append(P(f"{fp(r.p_opt)} / {fp(r.p_feas)}", cell))
-            if fam != "SA" and i == "medium":
-                gates, evals = f"{float(r.two_qubit_gates):,.0f}", f"{float(r.circuit_evals):.0f}"
-        line += [P(gates or "-", cell), P(evals or "-", cell)]
-        data.append(line)
-    data.append([P("<i>random guess</i>", cell)] + [P(f"<i>{fp(RAND[i])}</i>", cell)
-                                                    for i, _ in INST] + [P("", cell)] * 2)
-    t = Table(data, colWidths=[52 * mm, 30 * mm, 30 * mm, 30 * mm, 22 * mm, 22 * mm])
-    t.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.6, colors.black),
-                           ("LINEBELOW", (0, 1), (-1, -2), 0.25, colors.HexColor("#cccccc")),
-                           ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                           ("TOPPADDING", (0, 0), (-1, -1), 1.5),
-                           ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
-    return t
+def row(fam, inst):
+    return S[(S.family == fam) & (S.instance == inst)].iloc[0]
 
 
 sa = L[L.family == "SA"]
@@ -123,143 +120,292 @@ sa_price = sa[sa.variant.str.contains("config rule")]
 sa_chunk = sa[sa.variant.str.contains("as BF-DCQO chunks")]
 sa_team = sa[sa.variant.str.contains("teammates")]
 bf = L[L.family == "BF-DCQO"]
-tuned_popt = SW[SW.mu_rule.str.contains("tuned on the whole map")].p_opt
-best = {i: S[S.instance == i].sort_values("p_opt").iloc[-1].family for i, _ in INST}
+bfq = L[L.variant.str.contains(r"\[qiskit\]")].seconds.astype(float)
+n_chunks = bf.note.str.extract(r"(\d+) chunks")[0].astype(int)
+sw_tuned = SW[SW.mu_rule.str.contains("tuned on the whole map")]
+best = {i: S[S.instance == i].sort_values("p_opt").iloc[-1] for i, _ in INST}
 ratio = {}
 for i, _ in INST:
-    d = S[(S.instance == i) & S.family.isin(["QA", "QAOA", "BF-DCQO"])]
-    r = d.p_opt.astype(float) / RAND[i]
+    r = S[(S.instance == i) & (S.family != "SA")].p_opt.astype(float) / RAND[i]
     ratio[i] = f"{r.min():.0f}-{r.max():.0f}x"
-sa_small = S[(S.family == "SA") & (S.instance == "small")].iloc[0]
-gap_small = 100 * float(sa_small.best_H_gap) / abs(info["small"]["opt_H"])
-sa_med = S[(S.family == "SA") & (S.instance == "medium")].iloc[0]
-gap_med = 100 * float(sa_med.best_H_gap) / abs(info["medium"]["opt_H"])
+gap = {i: 100 * float(row("SA", i).best_H_gap) / abs(info[i]["opt_H"]) for i in ("small",
+                                                                              "medium")}
+gates = S[S.instance == "medium"].set_index("family").two_qubit_gates.astype(float)
+evals = S[S.instance == "medium"].set_index("family").circuit_evals.astype(float)
 t20 = T[T.n == 20].set_index("backend").seconds_median
-fid = T.fidelity_vs_ket.min()
+# classical references (side methods, same per-sample scoring)
+HARD = "SA restarts (hard budget)"
+_cs = pd.concat([pd.read_csv(ROOT / f"results/cmp_small_{k}.csv") for k in (0, 1, 2)])
+_cm = pd.read_csv(ROOT / "results/cmp_medium_0.csv")
+_cl = pd.concat([pd.read_csv(ROOT / f"results/large_cmp_{r}_0_all.csv")
+                 for r in (0, 1, 2, 3, 4, 5, 7)])
+sa_hard = {"small": _cs[_cs.solver == HARD].p_opt.mean(),
+           "medium": _cm[_cm.solver == HARD].p_opt.mean(),
+           "large chunks": _cl[_cl.solver == HARD].groupby("chunk_row").p_opt.mean().median()}
+_alt = pd.read_csv(ROOT / "results/alt_ham_pershot.csv")
+ket_slack = _alt[(_alt.tier == "small") & _alt.solver.str.startswith("Ket SA")].p_opt.mean()
+ev = EV[EV.what.str.startswith("one state") & (EV.n == 20)]
+ev_ket = float(ev[ev.backend == "ket"].seconds_median.iloc[0])
+ev_qi = float(ev[ev.backend.str.contains("quantum_info")].seconds_median.iloc[0])
+ev_aer = float(ev[ev.backend.str.contains("Aer")].seconds_median.iloc[0])
+qm = B.loc["medium"]
 
 
-def backend_qaoa_text():
-    parts = []
-    for tier, d in B.groupby("tier", sort=False):
-        d = d.set_index("backend")
-        if {"ket", "qiskit"} <= set(d.index):
-            parts.append(f"{tier}: Ket {d.loc['ket', 'seconds']:.1f} s vs Qiskit Aer "
-                         f"{d.loc['qiskit', 'seconds']:.1f} s for {d.loc['ket', 'circuit_evals']} "
-                         f"evaluations, P(opt) {fp(d.loc['ket', 'p_opt'])} vs "
-                         f"{fp(d.loc['qiskit', 'p_opt'])}, TVD {d.loc['qiskit', 'tvd_vs_ket']:.3f}")
-    return "; ".join(parts) if parts else "not finished"
+def per_shot_table():
+    head = ["method"] + [f"{n}<br/>P(opt) / P(budget)" for _, n in INST] + [
+        "samples for 99 %<br/>(medium)", "2-qubit gates x<br/>circuits per run"]
+    rows = [head]
+    for fam, _var, name in ROWS:
+        line = [name]
+        for i, _ in INST:
+            r = row(fam, i)
+            line.append(f"{fp(r.p_opt)} / {fp(r.p_feas)}")
+        m = row(fam, "medium")
+        line.append("never" if m.p_opt == 0 else f"{float(m.samples_to_99):,.0f}")
+        line.append("-" if fam == "SA" else f"{gates[fam]:,.0f} x {evals[fam]:.0f}")
+        rows.append(line)
+    rows.append(["<i>random guess</i>"] + [f"<i>{fp(RAND[i])}</i>" for i, _ in INST]
+                + [f"<i>{math.log(0.01) / math.log1p(-RAND['medium']):,.0f}</i>", ""])
+    return table(rows, [42, 27, 27, 30, 26, 34])
 
 
-story = [
-    P("Challenge 4, Amazon habitat: SA, QA, QAOA and BF-DCQO, final comparison", h1),
-    P("Internal summary for Kevin, 2 Dec 2026, branch <b>unified</b> (local, not pushed). "
-      "Tags: [measured] = from a script in the repo; [inferred] = our reading.", small),
-    Spacer(1, 3),
-    P("Problem and how the methods were made comparable", h2),
-    P("Choose free cells x<sub>i</sub> to protect, minimising H(x) = sum<sub>h</sub>"
-      "(1 - u<sub>h</sub>)<super>2</super> - beta sum<sub>edges</sub> x<sub>i</sub>x<sub>j</sub>"
-      " - gamma sum p<sub>i</sub>x<sub>i</sub> subject to sum c<sub>i</sub>x<sub>i</sub> &lt;= B "
-      "(habitat gap, contiguity, contact with reserves). Small has 12 cells, medium 20 (both "
-      "enumerated, exact optimum), large 200 (optimum certified by MILP, H* = "
-      f"{H_star:.6f}). In every table all four methods sample the <b>same QUBO</b> and each "
-      "sample is scored by the <b>same rule</b>: is it within budget, and is it the optimal plan? "
-      "SA, QA and QAOA see the budget as a price mu c.x/B (mu by the config rule); BF-DCQO's "
-      "Fog-of-War chunks use an unbalanced penalty. Fog of War is used for BF-DCQO only; SA runs "
-      "on all 200 cells. QA, QAOA and BF-DCQO are state-vector simulations (no quantum "
-      "hardware is available to us), and 200 qubits cannot be simulated, so all four are also "
-      "measured on the 7 Fog-of-War subproblems of 20 cells. Parameters: "
-      "<font face='Courier'>src/config.py</font> section 3b."),
+def qa_table():
+    rows = [["question a judge may ask", "short answer (numbers above)"],
+            ["Is there a quantum advantage?",
+             "No, of any kind (section 8). We never claim one; the challenge does not ask for "
+             "one."],
+            ["Why does SA score 0 on small and medium?",
+             "Not because SA is weak: the price encoding makes a cheaper plan the minimum. With "
+             f"the budget as a hard rule SA reaches {fp(sa_hard['small'])} / "
+             f"{fp(sa_hard['medium'])}."],
+            ["How do you know the optimum?",
+             "Small and medium: every plan checked. Large: MILP proves it "
+             f"({CL['milp_highs']['time']:.0f} s, HiGHS and Gurobi agree). A yardstick, not a "
+             "competitor."],
+            ["Why BF-DCQO for the large map?",
+             "Best per sample on the 20-cell parts, short circuits "
+             f"({gates['BF-DCQO']:,.0f} two-qubit gates vs {gates['QA']:,.0f} for QA), no "
+             "training loop, fits Fog of War."],
+            ["Why not run QA or QAOA on 200 cells?",
+             "Simulating 200 qubits needs 16 x 2^200 bytes. We have no quantum hardware."],
+            ["Does the simulator matter?",
+             "Not for results: same states on Ket, Qiskit Aer, myQLM. Only speed differs."],
+            ["Would it work on real hardware?",
+             "Not tested. Our runs are noiseless; a 20-qubit BF-DCQO circuit with "
+             f"{gates['BF-DCQO']:,.0f} two-qubit gates is deep for today's devices [inferred]."],
+            ["Are the weights arbitrary?",
+             "beta and gamma are our choice and change the optimal plan; the budget weights "
+             "must be tuned per size (section 4)."]]
+    return table(rows, [56, 130])
+
+
+# ------------------------------------------------------------------ page 1
+page1 = [
+    P("Challenge 4, Amazon habitat: what we did, what we found, what to say", h1),
+    P("Internal summary for Kevin, 2 Dec 2026. Code: branch <b>unification</b> of the team repo "
+      "(local name unified). Tags: [established] = from the challenge text or a proof; "
+      "[measured] = from a script in the repo; [derived] = computed from measured numbers; "
+      "[inferred] = our reading.", small),
+    P("1. The challenge in one paragraph", h2),
+    P("Choose which free hexagonal cells (36 km<super>2</super> each) of a landscape around Boa "
+      "Vista to protect, without exceeding a budget B, so that each habitat gets close to its "
+      "protection target and the protected cells form connected blocks attached to existing "
+      "reserves. Three instances: <b>small</b> (12 free cells) and <b>medium</b> (20), where "
+      "every plan can still be checked, and <b>large</b> (200), \"too large for one circuit\", "
+      "which must be broken down. The organisers ask three things: <b>how you encode the "
+      "budget, how often your circuit returns good plans within budget, and how your method "
+      "would scale</b>. They state that nobody expects a quantum speedup at this size and that "
+      "quantum advantage is not a requirement; the technical judges score the classical "
+      "baseline, the quantum methodology, and benchmarking with scaling. [established]"),
+    P("2. Our model: one energy H per plan, lower is better", h2),
+    P("Each free cell i is one variable (one qubit): x<sub>i</sub> = 1 means \"protect it\". "
+      "Each hint of the challenge becomes one term of H:"),
+    table([["challenge hint", "term in H", "what it does"],
+           ["Every habitat needs its share",
+            "sum<sub>h</sub> (1 - u<sub>h</sub>)<super>2</super>, u<sub>h</sub> = share of the "
+            "missing hectares of habitat h that the plan covers",
+            "0 when every target is met exactly; grows with the shortfall"],
+           ["Fragments are weaker than blocks",
+            "- beta x (number of neighbouring pairs both protected)",
+            "rewards contiguous blocks"],
+           ["Attach to existing reserves",
+            "- gamma x sum<sub>i</sub> p<sub>i</sub> x<sub>i</sub>, p<sub>i</sub> = protected "
+            "neighbours of cell i", "rewards cells next to reserves"],
+           ["Land has a price", "rule: sum<sub>i</sub> c<sub>i</sub> x<sub>i</sub> &lt;= B",
+            "the budget; how it enters H is question 1"],
+           ["Some land is not available", "towns and mines are not variables",
+            "already protected land counts toward targets"]],
+          [42, 84, 60]),
+    P(f"beta = gamma = {info['small']['beta']:.2f} on small and medium, "
+      f"{info['large']['beta']:.2f} on large (plus a cap so one cell cannot over-cover a "
+      "habitat). These weights are our choice. [established from the code]", small),
+    P("3. How we compared four methods fairly", h2),
+    *bullets([
+        "<b>Four methods.</b> SA: classical simulated annealing (dwave-samplers on the CPU), "
+        "the baseline. QA: quantum annealing, simulated as a digitized circuit. QAOA: "
+        "variational circuit (CVaR, p = 3) trained by a classical optimiser. BF-DCQO: a "
+        "counterdiabatic circuit whose bias fields are updated from its own best samples. "
+        "<b>No quantum hardware</b>: QA, QAOA and BF-DCQO are simulated (Ket; Qiskit Aer and "
+        "myQLM as checks).",
+        "<b>Same input, same scoring.</b> In each table all four sample the same QUBO (H plus "
+        "the budget term), and every sample is checked against the true H and the budget.",
+        "<b>Three numbers per method.</b> P(opt): share of samples that are exactly the best "
+        "plan within budget. P(budget): share of samples within budget. Samples for 99 %: how "
+        "many samples give a 99 % chance of seeing the optimum at least once.",
+        "<b>The yardstick.</b> Small and medium: every plan checked (4,096 and 1,048,576). "
+        "Large: MILP, an exact classical solver that proves its answer is optimal: "
+        f"H* = {H_star:.6f}, {len(info['large']['opt_cells'])} cells. It is the reference "
+        "line, not a competitor.",
+    ]),
     Spacer(1, 2),
     img("f1_pershot.png", W),
     per_shot_table(),
-    P("Small: mean of 3 seeds; medium: seed 0 (SA: 3 seeds); large: median of 7 subproblems. "
-      "Source: results/final/summary.csv. [measured]", small),
-    P("What it says", h2),
-    *bullets([
-        "<b>SA never returns the optimal plan on small or medium</b>, although "
-        f"{100 * float(sa_med.p_feas):.0f} % of SA samples are within budget. The QUBO's lowest "
-        "priced plan is a cheaper plan (duality gap, left figure below), so solving the priced "
-        f"QUBO well is not enough: SA's best plan is {gap_small:.1f} % worse in H on small, "
-        f"{gap_med:.1f} % "
-        "on medium. [measured] A quantum annealer sampling the same priced QUBO would face the "
-        "same gap. [inferred]",
-        "<b>All three circuit methods hit the exact optimum</b> at every size, "
-        f"{ratio['small']} the random-guess rate on small, {ratio['medium']} on medium and "
-        f"{ratio['large chunks']} on the 20-cell subproblems. Best per sample: {best['small']} on "
-        f"small, {best['medium']} on medium, {best['large chunks']} on the subproblems. None "
-        "dominates. [measured]",
-        "Cost per good sample differs: QAOA trains 120 circuits before sampling, BF-DCQO runs 10 "
-        "short circuits, simulated QA one long circuit (about 12x the two-qubit gates of "
-        "BF-DCQO). [measured]",
-    ]),
-    Spacer(1, 4),
-    Table([[img("f3_duality.png", 90 * mm), img("f4_backends.png", 88 * mm)]],
-          colWidths=[94 * mm, 92 * mm],
-          style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]),
-    P("Left: every medium plan by cost and H; the dashed line has the slope of the price mu, so "
-      "the lowest priced plan is a cheaper plan, not the star. Right: seconds per circuit for the "
-      "same BF-DCQO circuit on three simulators (filled) and per QAOA evaluation (open). "
-      "[measured]", small),
+    P("Small: mean of 3 seeds; medium: seed 0 (SA: 3 seeds); large parts: median of the 7 "
+      "Fog-of-War subproblems of 20 cells that change the plan, one seed each. "
+      "[measured, results/final/summary.csv]", small),
 ]
 
+# ------------------------------------------------------------------ page 2
+q1_text = [
+    P("<b>Why it is a question at all.</b> All four methods minimise an energy with no rules "
+      "attached (a QUBO), so the budget rule has to become part of the energy. Two ways:"),
+    *bullets([
+        "<b>Price</b> (Lagrange): add mu x cost / B. No extra qubits. Catch, in the figure: "
+        "each dot is a medium plan; the dashed line has slope -mu. The plan that minimises "
+        "H + mu x cost/B is where that line first touches the cloud, a <b>cheaper plan</b> "
+        "(blue), not the best plan within budget (star). On small and medium <b>no</b> mu "
+        "makes the star the minimum (the duality gap; checked over every plan, "
+        "scripts/duality_check.py). A sampler that solves the priced QUBO perfectly still "
+        "misses. [derived]",
+        "<b>Unbalanced penalty</b>: -l1 g + l2 g<super>2</super>, g = money left. Near zero "
+        "while within budget, steep when over. No extra qubits, but l1 and l2 must be tuned "
+        "to the problem size. Used by BF-DCQO in Fog of War. [established, Montanez-Barrera "
+        "et al.]",
+    ]),
+    P(f"<b>Effect on small and medium.</b> SA lands on the priced minimum: P(opt) = 0, its "
+      f"best plan {gap['small']:.1f} % worse in H on small, {gap['medium']:.1f} % on medium, "
+      f"although {100 * float(row('SA', 'medium').p_feas):.0f} % of its samples are within "
+      "budget. [measured]"),
+]
 page2 = [
-    P("Large map, 200 cells: quality of the final plan", h2),
-    img("f2_large_map.png", W),
+    P("4. Question 1: how do you encode the budget?", h2),
+    side(img("f3_duality.png", 78 * mm), q1_text, 80),
+    P("<b>Effect on the full 200-cell map.</b> The same SA ends at "
+      f"{rng(sa_tuned.gap_pct)} from the optimum with the penalty tuned for 200 cells, "
+      f"{rng(sa_price.gap_pct)} with the price, {rng(sa_chunk.gap_pct)} with the penalty "
+      f"weights tuned for 20-cell chunks, and {rng(sa_team.gap_pct)} with the teammates' "
+      f"mu = 6.94 (it then spends only {100 * float(sa_team.budget_used.iloc[0]):.0f} % of B; "
+      "this explains their H = +1.15). <b>Answer: the encoding and its weights decide the "
+      "result more than the solver does, and the weights must be tuned per size.</b> "
+      "[measured]"),
+    P("5. Question 2: how often do the circuits return good plans within budget?", h2),
     *bullets([
-        f"<b>SA on the whole map reaches the certified optimum on {len(sa_tuned)} of "
-        f"{len(sa_tuned)} seeds</b> when the budget is an unbalanced penalty with weights tuned "
-        f"for 200 cells ({100 * tuned_popt.min():.1f}-{100 * tuned_popt.max():.1f} % of reads are "
-        "the optimum). It is the strongest method at this size. [measured]",
-        "<b>The budget encoding matters more than the solver.</b> The same SA ends "
-        f"{rng(sa_price.gap_pct)} above H* with the price, {rng(sa_chunk.gap_pct)} with the "
-        f"penalty weights tuned for 20-cell chunks, and {rng(sa_team.gap_pct)} with the "
-        "teammates' mu = 6.94 (it then spends only "
-        f"{100 * float(sa_team.budget_used.iloc[0]):.0f} % of B: this explains their H = +1.15). "
+        "<b>All three circuit methods sample the exact optimum</b> on small, medium and the "
+        f"20-cell parts: {ratio['small']} the random-guess rate on small, {ratio['medium']} on "
+        f"medium, {ratio['large chunks']} on the parts. [measured]",
+        f"<b>Best per sample:</b> {best['small'].family} on small ({fp(best['small'].p_opt)}, "
+        f"about 1 sample in {1 / float(best['small'].p_opt):,.0f}), {best['medium'].family} on "
+        f"medium (1 in {1 / float(best['medium'].p_opt):,.0f}), {best['large chunks'].family} "
+        f"on the parts (1 in {1 / float(best['large chunks'].p_opt):,.0f}). None dominates. "
         "[measured]",
-        f"<b>BF-DCQO in Fog of War</b> ends {rng(bf.gap_pct)} above H* ({len(bf)} runs on Qiskit "
-        "Aer, Ket and myQLM; same seed gives the same plan on Qiskit Aer and myQLM). QA and QAOA "
-        "do not run on the whole map: both are simulated here, and a 200-qubit state has "
-        "2<super>200</super> amplitudes. [derived]",
+        "<b>Many circuit samples overspend:</b> P(budget) is "
+        f"{S[S.family != 'SA'].p_feas.min():.2f}-{S[S.family != 'SA'].p_feas.max():.2f} for "
+        "the circuits against about 1 for SA. The scorer simply discards them. [measured]",
+        f"<b>Cost of a good sample differs.</b> QAOA trains {evals['QAOA']:.0f} circuits before "
+        f"it samples; BF-DCQO runs {evals['BF-DCQO']:.0f} short circuits "
+        f"({gates['BF-DCQO']:,.0f} two-qubit gates each on medium); simulated QA runs one long "
+        f"circuit ({gates['QA']:,.0f}). [measured]",
     ]),
-    img("f5_maps.png", W * 0.92),
-    P("Backends", h2),
+    P("6. Question 3: how does it scale to 200 cells?", h2),
+    P("A 200-qubit state cannot be simulated (16 x 2<super>200</super> bytes), so circuits "
+      "cannot take the whole map. Two routes: <b>(a)</b> classical SA on all 200 variables at "
+      "once; <b>(b) Fog of War with BF-DCQO</b>: the map is explored chunk by chunk; each "
+      "chunk of at most 20 cells is solved by BF-DCQO on 20 qubits with part of the remaining "
+      "money, cells chosen earlier can be released, and a last pass spends what is left "
+      f"({n_chunks.min()}-{n_chunks.max()} chunks per run). QA and QAOA are measured on the "
+      "20-cell parts only (Fog of War is reserved for BF-DCQO)."),
+    img("f2_large_map.png", W * 0.97),
     *bullets([
-        "Same BF-DCQO circuit on Ket, Qiskit Aer and myQLM: states agree to fidelity "
-        f"{fid:.7f} or better; at 20 qubits one state takes {t20['qiskit']:.1f} s (Qiskit Aer), "
-        f"{t20['ket']:.1f} s (Ket), {t20['qlm']:.1f} s (myQLM) on the team server. [measured]",
-        f"Repo CVaR-QAOA on Ket and Qiskit Aer: {backend_qaoa_text()}. TVD = total variation "
-        "distance between the final distributions; the COBYLA training path differs between "
-        "simulators. Laptop wall times with other jobs running at the same time: indicative "
-        "only. [measured]",
-        "No quantum hardware was used: QA, QAOA and BF-DCQO are state-vector simulations; SA "
-        "runs on the CPU (dwave-samplers). [measured]",
-    ], body),
-    P("What we can and cannot claim", h2),
-    *bullets([
-        "No quantum advantage: the classical SA with a suitable penalty is the best method on the "
-        "full map, and SA is the baseline everywhere. [measured]",
-        "What the judges asked for is covered: budget encoding (price vs penalty, and its "
-        "duality gap), how often each method returns good plans within budget (per-sample "
-        "table), and scaling (12, 20, 200 cells; simulator times). "
-        "[inferred]",
-        "All quantum results are classical simulations of the circuits. Large "
-        "uses beta = gamma = 0.05 with the area cap, small and medium 0.10 without: compare H "
-        "within a size only. One seed per large subproblem. [measured]",
+        f"<b>BF-DCQO in Fog of War ends {rng(bf.gap_pct)} above H*</b> (median "
+        f"{bf.gap_pct.astype(float).median():.1f} %, {len(bf)} runs on three simulators). SA "
+        f"with the tuned penalty reaches H* on {len(sa_tuned)} of {len(sa_tuned)} seeds "
+        f"({100 * sw_tuned.p_opt.min():.1f}-{100 * sw_tuned.p_opt.max():.1f} % of its reads "
+        "are the optimum). [measured]",
+        "<b>Answer:</b> breaking the map into 20-qubit chunks lets a circuit method cover 200 "
+        "cells and land within about 5 % of the certified optimum; a well-encoded classical "
+        "solver on the whole map does better. [measured / inferred]",
     ]),
-    P("Decisions taken overnight, and the morning steps", h2),
+    img("f5_maps.png", W * 0.80),
+]
+
+# ------------------------------------------------------------------ page 3
+page3 = [
+    P("7. Simulators: Ket, Qiskit Aer, myQLM", h2),
+    img("f4_backends.png", W * 0.92),
     *bullets([
-        "Nothing was pushed (the team repo is public). Commits are on the local branch "
-        "<b>unified</b> (= kevin + the visualizer branch). Viewer: new default tab \"Final: four "
-        "methods\"; the old Benchmark tab is \"Other methods\". The organisers' small and medium "
-        "meta.json stay uncommitted.",
-        "Fixed: SA seed 0 in dwave-samplers returns identical reads (all calls use seed + 1); "
-        "the viewer's reference loader read the wrong field names; STATE.md errors.",
-        "<b>Morning, needs your accounts:</b> (1) review and push <b>unified</b>, open the PR; "
-        "(2) upload C:\\Work\\exports\\final\\challenge4_final.ipynb to the team Colab (section 5 "
-        "reads results/final from the unified branch on GitHub once pushed); (3) tell the team "
-        "what changed in section 5.",
+        f"<b>Same circuit, same answer.</b> The BF-DCQO states agree to fidelity "
+        f"{T.fidelity_vs_ket.min():.7f} or better; at 20 qubits one state takes "
+        f"{t20['qiskit']:.1f} s on Qiskit Aer, {t20['ket']:.1f} s on Ket, {t20['qlm']:.1f} s "
+        "on myQLM (Eviden's free QLM software, CLinalg simulator, not LNCC). Same seed, same "
+        "large-map plan on Qiskit Aer and myQLM. [measured]",
+        "<b>QAOA, clean rerun (laptop, nothing else running):</b> medium, 120 evaluations: Ket "
+        f"{qm.loc['ket', 'seconds']:.0f} s, toolkit's Qiskit path "
+        f"{qm.loc['qiskit', 'seconds']:,.0f} s; P(opt) {fp(qm.loc['ket', 'p_opt'])} vs "
+        f"{fp(qm.loc['qiskit', 'p_opt'])} (the classical optimiser takes a slightly different "
+        "path on each). [measured]",
+        f"<b>Why Ket wins QAOA:</b> one training evaluation at 20 qubits takes {ev_ket:.2f} s "
+        f"on Ket, {ev_qi:.1f} s on Qiskit's reference simulator, which is what the toolkit's "
+        f"Qiskit QAOA trains with, and {ev_aer:.2f} s on Qiskit Aer, which it uses only for the "
+        "final sampling. So Ket's QAOA lead comes from our toolkit, not from Ket being faster: "
+        "with Aer in the loop Qiskit would be about "
+        f"{ev_ket / ev_aer:.1f}x faster than Ket, as for BF-DCQO. [measured / derived]",
+    ]),
+    P("8. No quantum advantage, of any kind", h2),
+    *bullets([
+        "<b>Where SA misses (small, medium), the cause is the encoding, not quantum "
+        "effects.</b> SA minimises the priced QUBO well and lands on its minimum, a cheaper "
+        "plan. The circuits minimise it less sharply and spread their samples; since the best "
+        "sample within budget is scored by the true H, the optimum shows up among them. They "
+        "win there by being weaker optimisers of a misleading objective. [inferred]",
+        "<b>Against a properly set-up classical method, classical wins.</b> P(opt), small / "
+        "medium / large parts: SA with the budget as a hard rule "
+        + " / ".join(fp(sa_hard[i]) for i, _ in INST) + "; best circuit "
+        + " / ".join(f"{fp(best[i].p_opt)} ({best[i].family})" for i, _ in INST)
+        + f"; Ket's SA with slack bits {fp(ket_slack)} on small. Level only on the parts, "
+        "within noise. Full map: SA reaches H* in "
+        f"{sw_tuned.seconds.max():.0f} s or less; BF-DCQO ends {rng(bf.gap_pct)} above after "
+        f"{bfq.min() / 60:.0f}-{bfq.max() / 60:.0f} min per run; MILP proves H* in "
+        f"{CL['milp_highs']['time']:.0f} s. [measured]",
+        "<b>Run time cannot show an advantage here:</b> every circuit result is a classical "
+        "simulation that costs 2<super>n</super>. [established]",
+        "<b>What we can claim:</b> the circuits learn the problem's structure (up to "
+        f"{ratio['large chunks'].split('-')[1]} the random rate); BF-DCQO reaches similar "
+        f"quality with {gates['QA'] / gates['BF-DCQO']:.0f}x fewer two-qubit gates than "
+        "simulated QA; and the budget encoding matters more than quantum against classical. "
+        "[measured]",
+    ]),
+    P("9. For the pitch", h2),
+    P("<b>Three messages.</b> (1) One energy H turns every hint of the challenge into a term, "
+      "and four methods are compared on the same QUBO with the same scoring. (2) The budget "
+      "encoding is the main lever: the same SA goes from the optimum to 161 % off by changing "
+      "only the encoding. (3) Fog of War lets a 20-qubit method cover the 200-cell map at "
+      "about 5 % from a certified optimum; the classical baseline is better, and we say so."),
+    Spacer(1, 2),
+    qa_table(),
+    P("10. Limits and housekeeping", h2),
+    *bullets([
+        "Limits: beta and gamma are our choice; costs are a relative index and targets and "
+        "budget are the organisers' assumptions; one seed per large part; noiseless "
+        "simulation only; the budget weights were tuned with the solver itself. Large uses "
+        "beta = gamma = 0.05 with the area cap, small and medium 0.10 without: compare H "
+        "within a size only.",
+        "Pushed at your request to <b>unification</b> (team repo, public); the organisers' "
+        "small and medium meta.json stay uncommitted. Still needs your accounts: open the PR; "
+        "upload C:\\Work\\exports\\final\\challenge4_final.ipynb to the team Colab (section 5 "
+        "reads results/final from the unification branch); tell the team what changed.",
         "Other methods (null model, XY-QAOA, FALQON, RQAOA, plain and warm-start QAOA, Ket SA, "
-        "slack Hamiltonian, project BF-DCQO, PennyLane QAOA): results/final/OTHER_METHODS.md.",
+        "slack Hamiltonian, project BF-DCQO, PennyLane QAOA, the teammates' D-Wave QPU "
+        "summaries): results/final/OTHER_METHODS.md.",
     ], small),
 ]
 
@@ -268,7 +414,7 @@ def main():
     doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm,
                             topMargin=10 * mm, bottomMargin=9 * mm,
                             title="Challenge 4: final comparison (internal)")
-    doc.build([*story, PageBreak(), *page2])
+    doc.build([*page1, PageBreak(), *page2, PageBreak(), *page3])
     print("written", OUT.relative_to(ROOT))
 
 

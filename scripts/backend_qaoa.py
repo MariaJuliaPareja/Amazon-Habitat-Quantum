@@ -5,7 +5,9 @@ seed 0, maxiter 120, 200,000 final shots). Records wall time, p_opt, p_feas and 
 variation distance between the two final distributions.
 Output: results/final/backend_qaoa.csv
 
-usage: python -I scripts/backend_qaoa.py <conserv_parent> <data_dir>
+usage: python -I scripts/backend_qaoa.py <conserv_parent> <data_dir> [small,medium]
+Rows of tiers not given are kept from the existing CSV. Run with nothing else on the machine:
+the times are wall-clock.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 conserv, data = sys.argv[1:3]
+TIERS = sys.argv[3].split(",") if len(sys.argv) > 3 else ["small", "medium"]
 sys.argv = [sys.argv[0], conserv, data, "unused"]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "src"))
@@ -30,8 +33,13 @@ from qhack.qiskit_backend import run_qaoa as qiskit_qaoa  # noqa: E402
 
 import config as C  # noqa: E402
 
+OUT = ROOT / "results/final/backend_qaoa.csv"
+kept = []
+if OUT.exists():
+    with open(OUT) as f:
+        kept = [r for r in csv.DictReader(f) if r["tier"] not in TIERS]
 rows = []
-for tier in ("small", "medium"):
+for tier in TIERS:
     inst = Instance.load(f"{data}/amazon/{tier}")
     n = inst.N
     X = b.all_x(n)
@@ -57,8 +65,7 @@ for tier in ("small", "medium"):
                          p_opt=float(p[kstar]), p_feas=float(p[feas].sum()), tvd_vs_ket=None))
         print(rows[-1], flush=True)
     rows[-1]["tvd_vs_ket"] = round(0.5 * float(np.abs(probs["ket"] - probs["qiskit"]).sum()), 5)
-    out = ROOT / "results/final/backend_qaoa.csv"
-    with open(out, "w", newline="") as f:
+    with open(OUT, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
-        w.writerows(rows)
+        w.writerows(kept + rows)
