@@ -100,6 +100,20 @@ SA_WHOLE_MAP_SWEEPS = 2000                       # scripts/large_benchmark.py gl
 # --- other quantum methods of the earlier comparison (QAOA, CVaR-QAOA, warm start, XY, FALQON)
 OTHER_QUANTUM = dict(shots_final=200_000, maxiter=120, falqon_layers=30, falqon_dt=0.1)
 
+# ================================================================== 3b. Final comparison (2 Dec)
+# The four methods of the final comparison, all on the same QUBO within each table:
+#   SA       dwave-samplers SimulatedAnnealingSampler, Ocean default schedule (as the teammates)
+#   QA       D-Wave QPU (teammates, small and medium) and digitized annealing (gate simulation)
+#   QAOA     run_qaoa(p=3, cvar_alpha=0.1), the repo's CVaR-QAOA (scripts/quantum_compare.py)
+#   BF-DCQO  toolkit version, BF_TOOLKIT (per shot) and BF_TOOLKIT_FOW (Fog of War)
+SA_DWAVE = dict(reads=1000)                       # reads per run (teammates used 1000)
+QAOA_FINAL = dict(p=3, cvar_alpha=0.1)            # the GitHub QAOA; per-shot runs: OTHER_QUANTUM
+QA_DIGITIZED = dict(n_steps=50, total_time=25.0)  # digitized annealing schedule (toolkit default)
+FOW_SEEDS = (0, 1, 2)                             # BF-DCQO Fog-of-War runs (scripts/fow_bfdcqo.py)
+# Fog of War is used for BF-DCQO only (Kevin, 2 Dec). SA runs on the whole map; QA and QAOA
+# are measured on the 20-cell subproblems (LARGE_CHUNK_ROWS).
+LARGE_CHUNK_ROWS = (0, 1, 2, 3, 4, 5, 7)          # the 7 chunks that change the plan
+
 # --- simulators for the same BF-DCQO circuit
 BACKENDS = ("ket", "qiskit")      # laptop; "qlm" needs myQLM (installed on the OLP)
 

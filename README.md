@@ -4,6 +4,21 @@
 
 Benchmark of a trivial greedy baseline and four optimization approaches, one classical and three quantum, for selecting which cells of an Amazon landscape (around Boa Vista, Roraima) to protect under a fixed budget. The objectives are habitat-target coverage and connectivity to existing protected areas. Our main proposal explores the map chunk by chunk ("fog of war") and solves each chunk with bias-field digitized counterdiabatic quantum optimization (BF-DCQO) on the Ket platform.
 
+## Final comparison (2 Dec 2026)
+
+Four methods on the same QUBO per instance, scored by one rule (best sample within budget, by the true objective): simulated annealing (SA, `dwave-samplers`), quantum annealing (QA: D-Wave QPU on small and medium, digitized annealing in simulation), QAOA (CVaR, p = 3) and BF-DCQO. Results, figures and their reading: [`STATE.md`](STATE.md) section "Final comparison", `results/final/`, `figures/final/`, and the viewer (`python -m http.server` from the repo root, then open `/viewer/`, tab "Final: four methods"). No quantum advantage is claimed: on the full 200-cell map, classical SA with a suitable budget penalty reaches the certified optimum and BF-DCQO in Fog of War ends 4 to 10 % above it. Other methods tried earlier: `results/final/OTHER_METHODS.md`.
+
+```
+python -I scripts/unified_score.py        # one scorer; re-scores every plan, writes instances.json
+python -I scripts/sa_dwave.py             # SA: small, medium, 20-cell subproblems, whole map
+python -I scripts/qa_embedding.py         # QA: clique embedding on D-Wave graphs (no QPU call)
+python -I scripts/fow_bfdcqo.py 0 qiskit  # BF-DCQO in Fog of War on the 200-cell map (seeds 0-2)
+python -I scripts/backend_qaoa.py <conserv_parent> <data>   # QAOA on Ket and Qiskit Aer
+python -I scripts/final_tables.py         # results/final/summary.csv, large_map.csv
+python -I figures/final_figures.py        # figures/final/f1-f5
+python scripts/make_manifest.py           # viewer file list
+```
+
 ## The problem
 
 The landscape is divided into hexagonal cells of ~36 km². Each cell has hectares of natural habitats (forest, flooded forest, wetland, grassland), a cost, and a status: free, already protected, or excluded (town or mine).

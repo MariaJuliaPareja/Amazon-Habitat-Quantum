@@ -1,0 +1,25 @@
+family,variant,run,H,gap_pct,budget_used,seconds,note
+optimum,certified MILP (HiGHS and Gurobi),0.0,-1.8880521828857018,0.0,,,reference
+SA,"whole map, 200 variables (MU by the config rule, mu=3.221)",0.0,-1.847269,2.16,0.9988,14.37,p_feas 0.876
+SA,"whole map, 200 variables (MU by the config rule, mu=3.221)",1.0,-1.847269,2.16,0.9988,14.55,p_feas 0.881
+SA,"whole map, 200 variables (MU by the config rule, mu=3.221)",2.0,-1.787742,5.313,0.965,14.71,p_feas 0.876
+SA,"whole map, 200 variables (teammates' MU, mu=6.9394)",0.0,1.152543,161.044,0.2909,11.41,p_feas 1.000
+SA,"whole map, 200 variables (teammates' MU, mu=6.9394)",1.0,1.152543,161.044,0.2909,11.46,p_feas 1.000
+SA,"whole map, 200 variables (teammates' MU, mu=6.9394)",2.0,1.152543,161.044,0.2909,11.13,p_feas 1.000
+SA,"whole map, 200 variables (unbalanced penalty (as BF-DCQO chunks))",0.0,-1.31105,30.561,0.8202,24.59,p_feas 1.000
+SA,"whole map, 200 variables (unbalanced penalty (as BF-DCQO chunks))",1.0,-1.31105,30.561,0.8202,25.23,p_feas 1.000
+SA,"whole map, 200 variables (unbalanced penalty (as BF-DCQO chunks))",2.0,-1.31105,30.561,0.8202,24.92,p_feas 1.000
+SA,"whole map, 200 variables (unbalanced penalty, tuned on the whole map)",0.0,-1.888052,0.0,0.9978,22.63,p_feas 0.669
+SA,"whole map, 200 variables (unbalanced penalty, tuned on the whole map)",1.0,-1.888052,0.0,0.9978,22.45,p_feas 0.657
+SA,"whole map, 200 variables (unbalanced penalty, tuned on the whole map)",2.0,-1.888052,0.0,0.9978,22.54,p_feas 0.648
+BF-DCQO,"Fog of War, 20-cell chunks [qiskit]",0.0,-1.79405,4.979,0.997,606.7,40 chunks
+BF-DCQO,"Fog of War, 20-cell chunks [qiskit]",1.0,-1.69708,10.115,0.9975,638.4,42 chunks
+BF-DCQO,"Fog of War, 20-cell chunks [qiskit]",2.0,-1.79405,4.979,0.997,639.6,43 chunks
+BF-DCQO,"Fog of War, earlier runs [ket]",0.0,-1.80735,4.274,0.9891,1435.1,31 chunks
+BF-DCQO,"Fog of War, earlier runs [qlm]",0.0,-1.79405,4.979,0.997,3793.6,40 chunks
+BF-DCQO,"Fog of War, earlier runs [ket]",1.0,-1.70432,9.731,0.9988,1631.5,36 chunks
+BF-DCQO,"Fog of War, earlier runs [qlm]",1.0,-1.69708,10.115,0.9975,4343.8,42 chunks
+QA,whole map on Pegasus P16 (embedding only),,,,,,does not embed (largest clique 180)
+QA,whole map on Zephyr Z12 (embedding only),,,,,,does not embed (largest clique 184)
+QA,whole map on Zephyr Z15 (embedding only),,,,,,"embeds: 2800 physical qubits, chains up to 14"
+QAOA,whole map,,,,,,not run: 200 qubits; a statevector needs 16 x 2^200 bytes
