@@ -12,6 +12,16 @@ Branch `unified` = `kevin` + `origin/feat/visualizer` (viewer, certified MILP op
 map, `src/classical_benchmarks.py`). The final outputs use **four methods only** (Kevin, 2 Dec):
 SA, QA, QAOA, BF-DCQO. Everything else is indexed in `results/final/OTHER_METHODS.md`.
 
+Later on 2 Dec, `origin/feat/visualizer` was merged again (Maju's 577f133, 7ddaf5e). Taken: the
+audit in `results/unified/` and `scripts/unify_results.py`. Its inputs moved to
+`results/unified/inputs/` and the two team notebooks to `notebooks/`; re-running it gives the
+committed report again, apart from float noise in the last digit [measured]. Not taken: the
+viewer's second four-method table (it reads `cmp_*.csv`; the Final tab reads `results/final/`), the
+one-frame large plans (side methods only), and the `src/fog_of_war_demo.py` change (it dropped
+`src/config.py`). Files for readers are now in `overview/`: `results_summary.pdf` (was
+`report/internal_summary.pdf`), `viewer.html` (was `viewer/index.html`), the submitted notebook
+and the two full-map GIFs.
+
 | method | what runs | parameters (`src/config.py` section 3b) |
 |---|---|---|
 | SA | dwave-samplers `SimulatedAnnealingSampler` (the teammates' SA) | 1000 reads, Ocean default schedule, seeds 0-2 |
@@ -76,7 +86,7 @@ python -I scripts/backend_qaoa_eval.py <conserv_parent> <data>
 python -I scripts/duality_check.py <conserv_parent> <data>
 python -I scripts/final_tables.py
 python -I figures/final_figures.py
-python scripts/make_manifest.py; python -m http.server  # then open /viewer/
+python scripts/make_manifest.py; python -m http.server  # then open /overview/viewer.html
 ```
 
 ## 0. Parameters: `src/config.py` (2026-12-01)

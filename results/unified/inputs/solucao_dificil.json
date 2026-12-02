@@ -1,0 +1,175 @@
+{
+  "arrangement": "dificil",
+  "tier": "large",
+  "pipeline_version": "2.0.0",
+  "formulation": {
+    "formula": "E_obj = sum_h (1-u_h)^2 - BETA sum_(i,j) x_i x_j - GAMMA sum_i p_i x_i; H = E_obj + MU sum_i (c_i/B) x_i",
+    "beta": 0.05,
+    "gamma": 0.05,
+    "clip_area": true,
+    "habitats_with_targets": [
+      "forest",
+      "flooded_forest",
+      "wetland",
+      "grassland"
+    ],
+    "habitat_weights": {
+      "forest": 1.0,
+      "flooded_forest": 1.0,
+      "wetland": 1.0,
+      "grassland": 1.0
+    },
+    "mu": 6.939440162425947,
+    "mu_selection": "numpy SA",
+    "energy_all_zero_state": 4.0,
+    "energy_all_zero_rule": "E(x=0) = sum_h w_h = nº de habitats com meta = 4",
+    "n_variables": 200,
+    "n_free_edges": 512,
+    "budget": 74157.9,
+    "weights_source": "src/config.py (projeto kevin, 1 Dez 2026)",
+    "targets": {
+      "forest": {
+        "target_ha": 151503.18,
+        "already_protected_ha": 66059.6,
+        "deficit_ha": 85443.57999999999
+      },
+      "flooded_forest": {
+        "target_ha": 5781.24,
+        "already_protected_ha": 3086.2,
+        "deficit_ha": 2695.04
+      },
+      "wetland": {
+        "target_ha": 8904.57,
+        "already_protected_ha": 4229.0,
+        "deficit_ha": 4675.57
+      },
+      "grassland": {
+        "target_ha": 49074.24,
+        "already_protected_ha": 24940.2,
+        "deficit_ha": 24134.039999999997
+      }
+    }
+  },
+  "cpsat": {
+    "parameters": {
+      "time_limit_s": 300.0,
+      "workers": 8
+    },
+    "run": {
+      "backend": "cpsat (objetivo puro + restrição nativa)",
+      "status": "FEASIBLE",
+      "optimality_proven": false,
+      "wall_seconds": 300.057,
+      "n_variables": 200,
+      "n_quadratic_pairs": 19900
+    },
+    "solution": {
+      "selected_cells": [
+        21,
+        417,
+        419,
+        422,
+        423,
+        437,
+        708,
+        757,
+        758,
+        782,
+        788,
+        795,
+        798,
+        799,
+        800,
+        801,
+        804,
+        810
+      ],
+      "n_selected": 18,
+      "cost": 73993.6,
+      "budget": 74157.9,
+      "budget_usage": 0.9978,
+      "feasible": true,
+      "objective_pure": -1.888052,
+      "habitat_coverage": {
+        "forest": 0.2998,
+        "flooded_forest": 0.8847,
+        "wetland": 0.9158,
+        "grassland": 1.0
+      },
+      "mean_habitat_coverage": 0.7751,
+      "connected_blocks": 7
+    }
+  },
+  "simulated_annealing": {
+    "parameters": {
+      "reads": 1000,
+      "seed": 42,
+      "budget_encoding": "price MU (penalty)"
+    },
+    "run": {
+      "backend": "dwave-samplers SimulatedAnnealingSampler (QUBO com preço MU)",
+      "num_reads": 1000,
+      "seed": 42,
+      "wall_seconds": 6.426,
+      "feasible_samples": 1000,
+      "feasible_fraction": 1.0,
+      "p_opt_sampled": 0.0,
+      "chosen": "best feasible sample by PURE objective (regra de justiça do projeto)"
+    },
+    "solution": {
+      "selected_cells": [
+        18,
+        19,
+        708,
+        761,
+        795
+      ],
+      "n_selected": 5,
+      "cost": 21576.0,
+      "budget": 74157.9,
+      "budget_usage": 0.2909,
+      "feasible": true,
+      "objective_pure": 1.152543,
+      "habitat_coverage": {
+        "forest": 0.0572,
+        "flooded_forest": 0.7092,
+        "wetland": 0.7183,
+        "grassland": 0.2585
+      },
+      "mean_habitat_coverage": 0.4358,
+      "connected_blocks": 2,
+      "hamiltonian_with_price": 3.171551
+    },
+    "gap_vs_exact": 3.040595
+  },
+  "quantum_annealing": {
+    "status": "pendente (dry-run)",
+    "annealing_time_us": 50.0,
+    "estimado": true,
+    "physical_qubits_estimate": null,
+    "note": "embedding não achado em 120s (QUBO denso); QA neste arranjo só via decomposição (quadrantes/fog-of-war)",
+    "budget_encoding": "price MU (penalty, mesmo QUBO do SA)",
+    "logical_qubits": 200,
+    "couplers": 19900
+  },
+  "kevin_reference": {
+    "exact_cells": null,
+    "exact_objective": -1.8738,
+    "exact_budget_usage": null,
+    "p_opt_hard_sa": null,
+    "p_opt_penalty_sa": null,
+    "note": "Fog-of-War com chunks exatos H=-1.8738; SA global (orçamento como restrição dura) melhor H=-1.1881->-1.8881 em 5 runs; escala beta=gamma=0.05 com clip"
+  },
+  "comparison": {
+    "exact_match_cpsat_vs_kevin": null,
+    "cpsat_objective": -1.888052,
+    "kevin_exact_objective": -1.8738,
+    "sa_objective": 1.152543,
+    "sa_gap_vs_kevin_exact": 3.026343,
+    "sa_p_opt": 0.0,
+    "kevin_p_opt_hard_sa": null,
+    "kevin_p_opt_penalty_sa": null,
+    "qa_objective": null,
+    "qa_p_opt": null
+  }
+}

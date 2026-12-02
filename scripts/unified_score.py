@@ -10,6 +10,7 @@ clip of each tier. This script:
 Output: results/final/rescore.csv and results/final/instances.json. Exits non-zero on a mismatch.
 
 usage: python -I scripts/unified_score.py [<folder with solucao_*.json>]
+The default folder is results/unified/inputs.
 """
 
 from __future__ import annotations
@@ -98,7 +99,7 @@ def plan_row(t: Tier, source: str, method: str, cells, stated_H=None) -> dict:
 
 
 def main():
-    team_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "Downloads"
+    team_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "results/unified/inputs"
     OUT.mkdir(parents=True, exist_ok=True)
     rows, info = [], {}
     for tier in ("small", "medium", "large"):

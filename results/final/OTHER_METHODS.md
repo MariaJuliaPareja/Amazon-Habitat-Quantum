@@ -1,7 +1,7 @@
 # Other methods (not in the final comparison)
 
 The final comparison (`results/final/`, `figures/final/`, the viewer's "Final: four methods" tab,
-`report/internal_summary.pdf`) uses four methods only: simulated annealing (SA), quantum
+`overview/results_summary.pdf`) uses four methods only: simulated annealing (SA), quantum
 annealing (QA), QAOA (the repo's CVaR-QAOA, p = 3) and BF-DCQO (toolkit version). Everything
 below was run earlier and is kept as it was, with no new runs. The viewer's "Other methods" tab
 reads most of these files.

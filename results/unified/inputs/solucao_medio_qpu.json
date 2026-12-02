@@ -1,0 +1,22 @@
+{
+  "arrangement": "medio",
+  "tier": "medium",
+  "backend": "D-Wave QPU (quantum annealing)",
+  "num_reads": 1000,
+  "annealing_time_us": 50.0,
+  "wall_seconds": 0.009,
+  "feasible_samples": 218,
+  "feasible_fraction": 0.218,
+  "p_opt_sampled": 0.0,
+  "objective_pure": -0.589071,
+  "cost": 19430.7,
+  "budget": 22472.1,
+  "budget_usage": 0.8647,
+  "selected_cells": [
+    798,
+    799,
+    800,
+    801,
+    803
+  ]
+}

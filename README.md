@@ -1,186 +1,196 @@
-# Amazon Habitat Quantum: Choosing Where to Protect Amazon Habitats
+# Amazon Habitat Quantum: choosing where to protect Amazon habitats
 
-> 🚧 **Work in progress** — Rio Quantum Hack 2026, Challenge 4. Current state and first results: [`STATE.md`](STATE.md).
+Rio Quantum Hack 2026, Challenge 4. We choose which cells of an Amazon landscape near Boa Vista
+(Roraima) to protect under a fixed budget, so that four habitats reach their protection targets and
+the protected cells form connected blocks. We write the problem as one QUBO and compare four
+solvers on it: simulated annealing (SA, classical), quantum annealing (QA), QAOA and BF-DCQO. All
+three quantum methods run on simulators. On the full 200-cell map the quantum solver works chunk by
+chunk ("Fog of War").
 
-Benchmark of a trivial greedy baseline and four optimization approaches, one classical and three quantum, for selecting which cells of an Amazon landscape (around Boa Vista, Roraima) to protect under a fixed budget. The objectives are habitat-target coverage and connectivity to existing protected areas. Our main proposal explores the map chunk by chunk ("fog of war") and solves each chunk with bias-field digitized counterdiabatic quantum optimization (BF-DCQO) on the Ket platform.
+**Short answer:** all three quantum methods find the exact optimum on the 12- and 20-cell maps,
+but none beats a well set-up classical method. Classical SA reaches the certified optimum of the
+200-cell map, while BF-DCQO in Fog of War ends 4.3 to 10.1 % above it. We claim no quantum
+advantage.
 
-## Final comparison (2 Dec 2026)
+## Start here
 
-Four methods on the same QUBO per instance, scored by one rule (best sample within budget, by the true objective): simulated annealing (SA, `dwave-samplers`), quantum annealing (QA, simulated as digitized annealing; we have no D-Wave hardware access), QAOA (CVaR, p = 3) and BF-DCQO. Results, figures and their reading: [`STATE.md`](STATE.md) section "Final comparison", `results/final/`, `figures/final/`, and the viewer (`python -m http.server` from the repo root, then open `/viewer/`, tab "Final: four methods"). No quantum advantage is claimed: on the full 200-cell map, classical SA with a suitable budget penalty reaches the certified optimum and BF-DCQO in Fog of War ends 4 to 10 % above it. Other methods tried earlier: `results/final/OTHER_METHODS.md`.
+Everything meant to be looked at is in [`overview/`](overview/):
 
-```
-python -I scripts/unified_score.py        # one scorer; re-scores every plan, writes instances.json
-python -I scripts/sa_dwave.py             # SA: small, medium, 20-cell subproblems, whole map
-python -I scripts/fow_bfdcqo.py 0 qiskit  # BF-DCQO in Fog of War on the 200-cell map (seeds 0-2)
-python -I scripts/backend_qaoa.py <conserv_parent> <data>   # QAOA on Ket and Qiskit Aer
-python -I scripts/backend_qaoa_eval.py <conserv_parent> <data>   # time per QAOA evaluation
-python -I scripts/duality_check.py <conserv_parent> <data>   # no price mu reaches the optimum
-python -I scripts/final_tables.py         # results/final/summary.csv, large_map.csv
-python -I figures/final_figures.py        # figures/final/f1-f5
-python scripts/make_manifest.py           # viewer file list
-```
-
-## The problem
-
-The landscape is divided into hexagonal cells of ~36 km². Each cell has hectares of natural habitats (forest, flooded forest, wetland, grassland), a cost, and a status: free, already protected, or excluded (town or mine).
-
-Goal: choose which free cells to protect, without exceeding the budget $B$, so that:
-
-1. each habitat gets as close as possible to its protection target;
-2. protected cells form connected blocks, attached to existing protected areas where possible.
-
-These two goals pull against each other: coverage wants cells spread out, connectivity wants them together.
-
-## Methods benchmarked
-
-| # | Method | Type | Platform | Budget encoding |
-|---|---|---|---|---|
-| 0 | **Greedy** | Classical, trivial baseline | CPU | Hard check (stop when the next cell does not fit) |
-| 1 | **Simulated annealing** | Classical baseline | CPU (`dwave-samplers`) | Penalty |
-| 2 | **Quantum annealing (simulated)** | Quantum, analog, simulated as digitized annealing | Ket simulator (no D-Wave hardware access) | Penalty (price) |
-| 3 | **Fog-of-War BF-DCQO** *(main proposal)* | Quantum, gate-based, annealing-inspired | Ket (LNCC quantum simulator) | Penalty (unbalanced) |
-
-### No quantum hardware
-
-We do not have access to D-Wave (or any other) quantum hardware. Quantum annealing, QAOA and BF-DCQO all run as classical state-vector simulations (Ket, with Qiskit Aer and myQLM as cross-checks), which limits them to about 20-22 qubits; at 200 cells they run on 20-cell subproblems only. SA runs on the CPU with `dwave-samplers` (a classical library; no D-Wave account needed). The D-Wave QPU and Leap hybrid CQM runs planned earlier are dropped.
-
-The greedy baseline picks the best cell one at a time (habitat contribution + adjacency, divided by cost) until the budget runs out. It ignores redundancy between cells and competition for the budget, which is exactly the failure the challenge warns about (*"the best set of cells is not the list of the best cells taken one by one"*). If it scores clearly worse than the other methods, that shows the problem is not trivial.
-
-### Fairness rules
-
-- All methods share **the same objective** (coverage + connectivity), built once in `src/prepare_data.py`.
-- Penalty-based methods use **the same penalty** and **the same number of samples**.
-- Every result is evaluated with the **original objective**: real coverage, connectivity and budget feasibility, not Hamiltonian energy.
-- Exact reference: brute force for `small` (12) and `medium` (20), MILP for `large` (200).
-
-## Main proposal: Fog-of-War BF-DCQO
-
-Instead of loading the whole map into one circuit, the algorithm explores it in chunks, like a video game loading its world:
-
-1. **Spawn** at the existing protected areas, starting from an initial plan (LP-relaxation rounding).
-2. **Discover**: pick where the next chunk goes (see below).
-3. **Load** a connected chunk of ≤ 20 cells as qubits: 12 new cells from the frontier plus 8 **swap cells**, i.e. already-protected cells with the worst $\Delta$, re-opened so the budget can move from early picks to better ones.
-4. **Build** the chunk Hamiltonian, conditioned on the rest of the map through a small "HUD" of global quantities: remaining habitat deficits $D_h^{\text{rest}}$ and remaining budget $B^{\text{rest}}$.
-5. **Solve** with BF-DCQO, warm-started from the current plan as the initial bias field. Each iteration runs a digitized counterdiabatic circuit, samples it, and updates $h_i^b = \langle Z_i \rangle$. No classical parameter optimization is needed.
-6. **Accept** the best feasible sample if it improves the global objective, then freeze the chunk interior and keep its border open for the next chunk.
-
-**Budget cap.** During exploration a chunk may spend at most what it already holds plus 50 % of the money still free. Early chunks can't burn the whole budget before most of the map is visible. When exploration stalls, a final **fill** pass runs without the cap to use what's left.
-
-### Discover strategy: the explorer guides, the quantum solver decides
-
-A fixed greedy score ignores interactions between cells (redundant habitats, adjacency, shared budget), so the greedy is kept only as a baseline. The discover step still grows chunks best-first, but its priority comes from the full Hamiltonian, and it only chooses which cells **enter the chunk**. Which cells get **protected** is decided by BF-DCQO.
-
-- **Where it is uncertain:** seed chunks at cells whose decision is not settled. These are fractional values in the LP relaxation, or $|\langle Z_i \rangle| \approx 0$ in the previous BF-DCQO run. Quantum effort goes where the decision is hard.
-- **Grow by energy impact:** expand the chunk with **priority-first search** over the hex graph, adding the boundary cell whose flip changes the energy the most. Chunks stay connected and focus on the cells that matter (as in D-Wave's `EnergyImpactDecomposer`, `traversal="pfs"`).
-- **Avoid loops:** keep a tabu memory of recently optimized chunks (swap cells are not tabu, so they can be revisited).
-
-### Hamiltonian
-
-Binary variable $x_i = 1$ if cell $i$ is protected.
-
-$$H = \underbrace{\sum_h w_h\Big(1 - \tfrac{1}{D_h}\sum_i a_{ih}x_i\Big)^2}_{\text{habitat coverage}} \;\underbrace{-\;\beta\sum_{(i,j)\in E} x_i x_j \;-\; \gamma\sum_i p_i x_i}_{\text{connectivity}} \;+\; \underbrace{H_{\text{budget}}}_{\sum_i c_i x_i \le B}$$
-
-- $a_{ih}$: hectares of habitat $h$ in cell $i$ (clipped to the remaining deficit)
-- $p_i$: number of protected or frozen-selected neighbours of cell $i$
-- Mapped to Ising with $x_i = (1 - Z_i)/2$
-
-### Qubit limit (≤ 30 qubits)
-
-Statevector simulation needs 16 MB at 20 qubits, 0.5 GB at 25 and 16 GB at 30. Chunks are kept at **≤ 20–22 cells**, and the budget uses unbalanced penalization, which adds no extra qubits.
-
-| | small (12) | medium (20) | large (200) |
-|---|---|---|---|
-| Greedy | full | full | full |
-| Simulated annealing | full | full | full + chunked |
-| Quantum annealing (simulated) | full | full | 20-cell subproblems (200 qubits cannot be simulated) |
-| Fog-of-War BF-DCQO | full + chunked | full + chunked | chunked |
-
-## Data preparation
-
-```bash
-python src/prepare_data.py data/amazon/small
-```
-
-For each instance it writes to `data/processed/<instance>/`:
-
-| File | Content |
+| file | what it is |
 |---|---|
-| `cells_clean.csv` | Validated cells, qubit index, number of protected neighbours |
-| `graph.json` | Free-cell graph: free–free edges and protected neighbours |
-| `summary.md` | Counts, costs, habitat totals, budget/targets, validation report |
-| `map.png` | Hex map of the instance |
-| `problem.npz` | Shared objective (`Q`, `offset`) with costs and budget kept **separate**, so each method encodes the budget its own way (requires `meta.json`) |
+| [`overview/results_summary.pdf`](overview/results_summary.pdf) | **Results summary, 3 pages.** The model, the key findings, the answers to the challenge's three questions, why quantum, the simulators used, and the limits. Read this first. |
+| [`overview/viewer.html`](overview/viewer.html) | **Interactive viewer.** Tab "Final: four methods" holds the comparison tables and figures. "Step through" replays each Fog of War run chunk by chunk on the hex map. "Other methods" covers everything tried before. To open it, serve the repository root (see below). |
+| [`overview/challenge4_final.ipynb`](overview/challenge4_final.ipynb) | **Submitted notebook** (in Portuguese). QUBO, Ising Hamiltonian and CVaR-QAOA in PennyLane, then the final four-method comparison read from `results/final/`. |
+| [`overview/fog_of_war_bfdcqo.gif`](overview/fog_of_war_bfdcqo.gif) | Fog of War on the 200-cell map with BF-DCQO solving each 20-cell chunk (Ket simulator, 31 chunks). |
+| [`overview/fog_of_war_exact_chunks.gif`](overview/fog_of_war_exact_chunks.gif) | The same explorer with each chunk solved exactly (classical brute force): the reference for what the explorer itself can reach. |
 
-Validation checks: unique ids, valid status, positive costs, habitat area ≤ cell area, neighbours inside the instance, symmetric adjacency, at most 6 neighbours per hexagon.
-
-## Metrics
-
-Objective value, approximation ratio, % of feasible samples, probability of sampling the optimum, coverage per habitat, number of connected blocks, runtime, and resources (qubits, circuit depth and CNOT count for gate-based methods).
-
-## Repository structure
+To open the viewer, run this from the repository root, then go to
+<http://localhost:8000/overview/viewer.html>:
 
 ```
-.
-├── data/
-│   ├── amazon/{small,medium,large}/   # cells.csv + meta.json (challenge data)
-│   └── processed/                     # output of prepare_data.py
-├── src/
-│   ├── prepare_data.py       # validation, graph, shared QUBO objective
-│   ├── greedy.py             # trivial baseline
-│   ├── simulated_annealing.py
-│   ├── fog_of_war_demo.py    # discover, chunk loading, HUD, GIF (--solver exact|bfdcqo)
-│   ├── bf_dcqo.py            # BF-DCQO circuits in Ket + fog-of-war hook
-│   └── evaluate.py           # common metrics and brute-force / MILP reference
-├── notebooks/
-├── results/                  # not yet available
-└── README.md
+python -m http.server
 ```
 
-## Roadmap
+The figures on their own are in [`figures/final/`](figures/final/):
 
-- [x] Data validation and preprocessing (`small`, `medium`, `large`)
-- [x] Official `meta.json` for `large`
-- [x] `meta.json` for `small` and `medium` (official files, see `STATE.md`)
-- [x] Brute-force reference on `small` and `medium` (`STATE.md` section 3)
-- [x] Per-shot comparison of quantum methods vs classical SA on `small` and `medium` (`results/`, `STATE.md`)
-- [ ] Greedy baseline
-- [x] Simulated annealing baseline (`scripts/sa_dwave.py`)
-- [x] Quantum annealing, simulated (digitized annealing; no D-Wave hardware access, so no QPU or hybrid CQM runs)
-- [x] BF-DCQO in Ket (`src/bf_dcqo.py`): first-order CD term with exact variational $\alpha(\lambda)$, impulse regime, bias-field updates, budget by unbalanced penalty
-- [x] BF-DCQO vs brute force on real `large` chunks (`tests/test_bf_dcqo.py`): exact optimum in 5/6 (warm start) and 6/6 (cold start) chunks of 12–20 qubits; at 20 qubits, uniform random sampling with the same shots misses it
-- [x] Full Fog-of-War with BF-DCQO on `large` (simulator): H = −1.768 vs −1.874 with exact chunk solves (`figures/fog_of_war_large_bfdcqo.gif`)
-- [ ] Run on LNCC and tune BF-DCQO (iterations, shots, Trotter steps) to close the gap
-- [x] Fog-of-War discover (energy-impact PFS, swap cells, budget cap, fill pass)
-- [ ] Full vs chunked comparison on `small` and `medium`
-- [ ] Scale to `large`
-- [ ] Sweep $\beta$ (coverage vs. connectivity trade-off)
-- [x] "Fog of war" animation on `large` (`src/fog_of_war_demo.py`, official meta, chunk 20, swap 8, cap 50 % + fill). Exact chunk solve reaches H = −1.874 vs global SA −1.874/−1.888
+| file | what it shows |
+|---|---|
+| `f0_hamiltonian.png` | The QUBO, each term labelled |
+| `f1_pershot.png` | P(optimum) and P(within budget) for each sample, all four methods, small, medium and the 20-cell chunks |
+| `f2_large_map.png` | Gap to the certified optimum on the 200-cell map, for every run |
+| `f3_duality.png` | Why a linear budget price can miss the optimum (medium map, every plan) |
+| `f4_backends.png` | Time per circuit for Ket, Qiskit Aer and myQLM |
+| `f5_maps.png` | Hex maps: certified optimum, BF-DCQO plan, SA plan |
 
-## Setup
+![Fog of War with BF-DCQO on the 200-cell map](overview/fog_of_war_bfdcqo.gif)
 
-```bash
-git clone <repo-url>
-cd amazon-habitat-quantum
+## What we did
+
+1. **Data.** We validated the organisers' three maps (12, 20 and 200 free cells) and built the
+   cell graph and one shared objective from them (`src/prepare_data.py`).
+2. **Model.** We wrote the problem as one QUBO (below). All parameters live in `src/config.py`.
+3. **Exact references.** Enumerating every plan gives the optimum on small and medium. On the
+   200-cell map, MILP certifies it: H\* = −1.888052, in 22 s with HiGHS and 4.4 s with Gurobi.
+   Without these references, P(optimum) and the gaps could not be measured at all.
+4. **Four methods, one scoring rule.** SA, QA, QAOA and BF-DCQO run on the same QUBO for each
+   instance. Each plan is re-scored with the same function: the best sample within budget, by the
+   true objective (`scripts/unified_score.py`).
+5. **Full map.** No 200-qubit state can be simulated, so on the 200-cell map BF-DCQO runs inside
+   Fog of War, with 20 cells per chunk. SA runs both on the whole map and on the chunks.
+6. **Simulators.** We used three. Ket was the main one; Qiskit Aer and myQLM were cross-checks,
+   myQLM because it is the closest to the LNCC machine. All three give the same states, with
+   fidelity ≥ 0.9999997.
+
+| method | what it is | where it runs | circuit size on the 20-cell map |
+|---|---|---|---|
+| SA | classical simulated annealing (`dwave-samplers`) | CPU | none |
+| QA | quantum annealing, simulated as digitized annealing (50 steps) | Ket simulator (no D-Wave hardware) | 19,000 two-qubit gates × 1 circuit |
+| QAOA | CVaR-QAOA, p = 3 | Ket simulator | 1,140 two-qubit gates × 120 circuits (training) |
+| BF-DCQO | bias-field digitized counterdiabatic optimization | Ket simulator, Qiskit Aer, myQLM | 1,520 two-qubit gates × 10 circuits |
+
+## What we found
+
+Every number below comes from `results/final/`. The PDF tags each claim as measured, derived or
+inferred.
+
+- **The budget encoding matters more than the solver.** On the full map, the same SA ends 0.0 %
+  or 161 % from the optimum, depending only on how the budget enters H.
+- **The circuits find the optimum, but show no quantum advantage.** QA, QAOA and BF-DCQO all
+  sample the exact optimum on small and medium, and none of them dominates. A well set-up
+  classical solver does as well or better at every size.
+- **Splitting the map into chunks costs little; the chunk solver costs most.** With every chunk
+  solved exactly, Fog of War ends 0.75 % above H\*. With BF-DCQO solving the chunks, it ends 4.3
+  to 10.1 % above.
+- **This map is easy for classical methods.** Greedy ends 15 % above H\*. SA with the budget as a
+  hard rule finds H\* in 9 of 10 seeds. MILP proves the optimum in 22 s.
+- **Classical computing does three jobs here.** It certifies the optimum, it sets the bar to beat,
+  and it holds the quantum part together: the Fog of War loop, the QAOA optimiser and the BF-DCQO
+  bias updates.
+
+## The model
+
+$x_i = 1$ means "protect cell $i$". Every method minimises
+
+$$H(x) = \underbrace{\sum_h \Big(1 - \frac{\sum_i a_{ih} x_i}{D_h}\Big)^2}_{\text{habitat term}}
+\;\underbrace{-\;\beta \sum_{\langle i,j\rangle} x_i x_j}_{\text{connectivity term}}
+\;\underbrace{-\;\gamma \sum_i p_i x_i}_{\text{reserve term}}
+\;\underbrace{+\;\mu\,\frac{\sum_i c_i x_i}{B}}_{\text{budget term}}$$
+
+- $a_{ih}$: hectares of habitat $h$ in cell $i$.
+- $D_h$: hectares of habitat $h$ still missing.
+- $p_i$: number of already protected neighbours of cell $i$.
+- $c_i$: cost of cell $i$; $B$: the budget.
+- Weights: $\beta = \gamma = 0.10$ on small and medium, $0.05$ on large, where $a_{ih}$ is capped
+  at $D_h$.
+
+In Fog of War, the budget term is the unbalanced penalty $-\lambda_1 g + \lambda_2 g^2$, with
+$g = (B - \sum_i c_i x_i)/s$. It needs no extra qubits. Towns and mines are not variables.
+
+## Fog of War (how the 200-cell map is solved)
+
+The explorer loads the map in chunks, like a game loading its world:
+
+1. Start at the existing reserves, with a plan rounded from the LP relaxation.
+2. Grow a connected chunk of 20 cells by energy impact. 8 of the cells are already selected cells
+   with the worst contribution, re-opened so the budget can move to better ones.
+3. Build the chunk's QUBO, conditioned on the rest of the map: remaining habitat deficits and
+   remaining budget.
+4. Solve the chunk (BF-DCQO, or exact for the reference run). Accept the result if the
+   whole-map H improves.
+5. Repeat, and stop after 8 chunks in a row without improvement. While exploring, a chunk may
+   spend at most what it already holds plus 50 % of the free money; a final fill pass then uses
+   what is left.
+
+Code: `src/fog_of_war_demo.py` (explorer, `--solver exact|bfdcqo|null`) and `scripts/fow_bfdcqo.py`.
+
+## Repository map
+
+| folder | what is in it |
+|---|---|
+| [`overview/`](overview/) | Results summary PDF, viewer, submitted notebook, GIFs (see "Start here"). |
+| [`results/final/`](results/final/) | **The final comparison.** `summary.csv` (four methods: small, medium, chunks), `large_map.csv` (200-cell map), `instances.json` (optima), simulator timings, and [`OTHER_METHODS.md`](results/final/OTHER_METHODS.md), the index of every method tried before the final four. |
+| [`results/unified/`](results/unified/) | **Independent audit** of every result file in the repo, recomputed against the same optima (by a teammate, from the `feat/visualizer` branch). Start with [`UNIFIED_REPORT.md`](results/unified/UNIFIED_REPORT.md). It agrees with `results/final/` on H\* for all three maps. It also lists side methods (null model, D-Wave QPU runs by teammates, notebook QAOA), which are not part of the final comparison. `inputs/` holds the teammates' solution files it reads. |
+| `results/` (top level) | Raw outputs of the earlier runs (Fog of War exports `fow_*.json`, `cmp_*.csv`, `large_cmp_*.csv` and so on). The viewer reads them through `results/manifest.json`. |
+| [`results/side/`](results/side/) | Two side tables: embedding the QUBO on D-Wave hardware (not run), and the teammates' earlier QPU runs. |
+| [`figures/final/`](figures/final/) | The six figures of the final comparison. `figures/` above it has earlier figures (method diagram, explorer steps, energy landscape, first GIFs). |
+| [`report/`](report/) | `make_summary.py`, which builds `overview/results_summary.pdf` from `results/final/`. |
+| [`scripts/`](scripts/) | Run scripts. The final pipeline is listed under "Reproduce"; the rest are the earlier studies indexed in `OTHER_METHODS.md`. |
+| [`src/`](src/) | `prepare_data.py` (validation, graph, objective), `config.py` (every parameter), `fog_of_war_demo.py` (explorer), `bf_dcqo.py` (project BF-DCQO in Ket), `classical_benchmarks.py` (greedy, MILP, MIQP, SA). |
+| [`notebooks/`](notebooks/) | The teammates' two earlier PennyLane CVaR-QAOA notebooks, which the submitted notebook grew from. |
+| [`habitat anneling/`](<habitat anneling/>) | The teammates' separate pipeline: hard-target QUBO, CP-SAT and D-Wave runs (own README, in Portuguese, English and Spanish). |
+| [`data/amazon/`](data/amazon/) | The organisers' cells for small, medium and large, and `meta.json` for large. The small and medium `meta.json` (budget and targets) are not committed. |
+| `reference/`, `tests/` | A Qiskit CVaR reference script; brute-force tests of BF-DCQO on real chunks. |
+| [`STATE.md`](STATE.md) | The working log: every run, parameter and finding in order, with dates. |
+
+## Reproduce
+
+```
 pip install -r requirements.txt
+python src/prepare_data.py data/amazon/large
+python -I scripts/unified_score.py        # one scorer; re-scores every plan, writes instances.json
+python -I scripts/sa_dwave.py             # SA: small, medium, 20-cell chunks, whole map
+python -I scripts/fow_bfdcqo.py 0 qiskit  # BF-DCQO in Fog of War on the 200-cell map (seeds 0-2)
+python -I scripts/backend_qaoa.py <conserv_parent> <data>        # QAOA on Ket and Qiskit Aer
+python -I scripts/backend_qaoa_eval.py <conserv_parent> <data>   # time per QAOA evaluation
+python -I scripts/duality_check.py <conserv_parent> <data>       # no price mu reaches the optimum
+python -I scripts/final_tables.py         # results/final/summary.csv, large_map.csv
+python -I figures/final_figures.py        # figures/final/f0-f5
+python -I report/make_summary.py          # overview/results_summary.pdf
+python -I -X utf8 scripts/unify_results.py   # the audit in results/unified/
+python scripts/make_manifest.py           # file list for the viewer
 ```
+
+`unify_results.py` and `prepare_data.py` for small and medium need the organisers' `meta.json`
+for those maps, which is not in the repo.
+
+## No quantum hardware
+
+We had no access to D-Wave or any other quantum hardware. QA, QAOA and BF-DCQO run as noiseless
+state-vector simulations. That limits them to about 20 to 22 qubits, so on the 200-cell map they
+only solve 20-cell pieces. SA runs on the CPU with `dwave-samplers`, a classical library. The D-Wave
+QPU rows in `results/unified/` and `results/side/` are earlier runs by teammates and are not part
+of the final comparison.
 
 ## References
 
 - A. G. Cadavid, A. Dalal, A. Simen, E. Solano, N. N. Hegade, *Bias-field digitized counterdiabatic quantum optimization*, arXiv:2405.13898 (2024).
 - S. V. Romero et al., *Bias-field digitized counterdiabatic quantum algorithm for higher-order binary optimization*, Communications Physics (2025), doi:10.1038/s42005-025-02270-3.
+- J. A. Montañez-Barrera et al., *Unbalanced penalization: a new approach to encode inequality constraints of combinatorial problems for quantum optimization algorithms* (2023).
 - Z. Zhou, Y. Du, X. Tian, D. Tao, *QAOA-in-QAOA: solving large-scale MaxCut problems on small quantum machines*, Phys. Rev. Applied 19, 024027 (2023).
 - E. C. R. da Rosa, R. de Santiago, *Ket Quantum Programming*, J. Emerg. Technol. Comput. Syst. 18(1), 12 (2021), doi:10.1145/3474224.
-- D-Wave Ocean `dwave-hybrid`: `EnergyImpactDecomposer`; Leap hybrid CQM solver documentation.
-- J. A. Montañez-Barrera et al., *Unbalanced penalization: a new approach to encode inequality constraints of combinatorial problems for quantum optimization algorithms* (2023).
+- D-Wave Ocean `dwave-hybrid`: `EnergyImpactDecomposer`.
 
 ## Data and attribution
 
-Land cover from **MapBiomas Collection 11 (2024)**, CC-BY-4.0. Cite: Souza et al. (2020), *Remote Sensing* 12(17), 2735, doi:10.3390/rs12172735.
+Land cover is from **MapBiomas Collection 11 (2024)**, CC-BY-4.0. Cite Souza et al. (2020),
+*Remote Sensing* 12(17), 2735, doi:10.3390/rs12172735.
 
-Protected-area status derived from the World Database on Protected Areas (WDPA); WDPA geometries are not redistributed here. Cell costs are a proxy based on pasture/cropland share, not real land prices.
+Protected-area status comes from the World Database on Protected Areas (WDPA); the WDPA
+geometries are not redistributed here. Cell costs are a proxy based on the share of pasture and
+cropland, not real land prices.
 
 ## Team
 
 <!-- Add team members -->
 
-Rio Quantum Hack 2026 — Quantum Computing and Sustainability, CBPF, Rio de Janeiro.
+Rio Quantum Hack 2026: Quantum Computing and Sustainability, CBPF, Rio de Janeiro.
