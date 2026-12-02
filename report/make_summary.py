@@ -149,6 +149,7 @@ ev_ket = float(ev[ev.backend == "ket"].seconds_median.iloc[0])
 ev_qi = float(ev[ev.backend.str.contains("quantum_info")].seconds_median.iloc[0])
 ev_aer = float(ev[ev.backend.str.contains("Aer")].seconds_median.iloc[0])
 qm = B.loc["medium"]
+qm_old = pd.read_csv(FIN / "backend_qaoa_pre_aer.csv").set_index(["tier", "backend"]).loc["medium"]
 
 
 def per_shot_table():
@@ -172,8 +173,10 @@ def per_shot_table():
 def qa_table():
     rows = [["question a judge may ask", "short answer (numbers above)"],
             ["Is there a quantum advantage?",
-             "No, of any kind (section 8). We never claim one; the challenge does not ask for "
-             "one."],
+             "No, of any kind (section 8), and none is expected for this class (section 9)."],
+            ["Then why quantum?",
+             "One cell = one qubit, 20-cell chunks are hardware-sized, and the benchmark is "
+             "ready for hardware (section 9)."],
             ["Why does SA score 0 on small and medium?",
              "Not because SA is weak: the price encoding makes a cheaper plan the minimum. With "
              f"the budget as a hard rule SA reaches {fp(sa_hard['small'])} / "
@@ -188,8 +191,6 @@ def qa_table():
              "training loop, fits Fog of War."],
             ["Why not run QA or QAOA on 200 cells?",
              "Simulating 200 qubits needs 16 x 2^200 bytes. We have no quantum hardware."],
-            ["Does the simulator matter?",
-             "Not for results: same states on Ket, Qiskit Aer, myQLM. Only speed differs."],
             ["Would it work on real hardware?",
              "Not tested. Our runs are noiseless; a 20-qubit BF-DCQO circuit with "
              f"{gates['BF-DCQO']:,.0f} two-qubit gates is deep for today's devices [inferred]."],
@@ -341,24 +342,22 @@ page2 = [
 # ------------------------------------------------------------------ page 3
 page3 = [
     P("7. Simulators: Ket, Qiskit Aer, myQLM", h2),
-    img("f4_backends.png", W * 0.92),
+    img("f4_backends.png", W * 0.76),
     *bullets([
         f"<b>Same circuit, same answer.</b> The BF-DCQO states agree to fidelity "
         f"{T.fidelity_vs_ket.min():.7f} or better; at 20 qubits one state takes "
         f"{t20['qiskit']:.1f} s on Qiskit Aer, {t20['ket']:.1f} s on Ket, {t20['qlm']:.1f} s "
         "on myQLM (Eviden's free QLM software, CLinalg simulator, not LNCC). Same seed, same "
         "large-map plan on Qiskit Aer and myQLM. [measured]",
-        "<b>QAOA, clean rerun (laptop, nothing else running):</b> medium, 120 evaluations: Ket "
-        f"{qm.loc['ket', 'seconds']:.0f} s, toolkit's Qiskit path "
-        f"{qm.loc['qiskit', 'seconds']:,.0f} s; P(opt) {fp(qm.loc['ket', 'p_opt'])} vs "
-        f"{fp(qm.loc['qiskit', 'p_opt'])} (the classical optimiser takes a slightly different "
-        "path on each). [measured]",
-        f"<b>Why Ket wins QAOA:</b> one training evaluation at 20 qubits takes {ev_ket:.2f} s "
-        f"on Ket, {ev_qi:.1f} s on Qiskit's reference simulator, which is what the toolkit's "
-        f"Qiskit QAOA trains with, and {ev_aer:.2f} s on Qiskit Aer, which it uses only for the "
-        "final sampling. So Ket's QAOA lead comes from our toolkit, not from Ket being faster: "
-        "with Aer in the loop Qiskit would be about "
-        f"{ev_ket / ev_aer:.1f}x faster than Ket, as for BF-DCQO. [measured / derived]",
+        "<b>QAOA, clean reruns (laptop, nothing else running), medium, 120 evaluations:</b> "
+        f"Ket {qm.loc['ket', 'seconds']:.0f} s, Qiskit {qm.loc['qiskit', 'seconds']:,.0f} s; "
+        f"P(opt) {fp(qm.loc['ket', 'p_opt'])} vs {fp(qm.loc['qiskit', 'p_opt'])} (the classical "
+        "optimiser takes a slightly different path on each). <b>Correction:</b> our first "
+        "rerun had Qiskit at "
+        f"{qm_old.loc['qiskit', 'seconds']:,.0f} s, because the toolkit's Qiskit QAOA trained on "
+        f"Qiskit's reference simulator ({ev_qi:.1f} s per 20-qubit state, against {ev_aer:.2f} s "
+        f"on Aer and {ev_ket:.2f} s on Ket). The toolkit now trains on Aer (same states); the "
+        "earlier Ket lead was our choice of simulator, not Ket's speed. [measured]",
     ]),
     P("8. No quantum advantage, of any kind", h2),
     *bullets([
@@ -384,7 +383,31 @@ page3 = [
         "simulated QA; and the budget encoding matters more than quantum against classical. "
         "[measured]",
     ]),
-    P("9. For the pitch", h2),
+    P("9. Quantum justification: why use circuits here at all?", h2),
+    *bullets([
+        "<b>The fit is natural, not the speed.</b> The model is a QUBO: one cell is one qubit "
+        "and every term of H is a Z or ZZ rotation, so no reformulation is needed. The "
+        "challenge asks for a quantum workflow benchmarked against a classical baseline, and "
+        "says advantage is not required. [established]",
+        "<b>The literature gives no reason to expect an advantage for this class</b> "
+        "(from abstracts). Exact optimisation gains at most near-quadratic speedups "
+        "(Montanaro; Gilliam et al.), which do not pay on early fault-tolerant machines "
+        "(Babbush et al.; Sanders et al.). The strongest case, tunnelling through tall, thin "
+        "barriers that trap SA (Denchev et al.), is matched by classical quantum Monte Carlo, "
+        "parallel tempering and population annealing (Crosson and Harrow; Wang, Machta, "
+        "Katzgraber). Low-depth QAOA is limited by the overlap gap property (Farhi, Gamarnik, "
+        "Gutmann). The BF-DCQO runtime-advantage claim (arXiv:2505.08663) was not reproduced "
+        "(Tuziemski et al.), and a classical substitute matches it "
+        "(Farre et al.). Exact integer programming is the standard in conservation planning "
+        "(Beyer et al.); our MILP solves the 200-cell map in "
+        f"{CL['milp_highs']['time']:.0f} s. [inferred]",
+        "<b>What justifies the work instead:</b> 20-qubit chunks are hardware-sized, so Fog of "
+        "War is a route a real device could take (not tested); the lessons on budget encoding, "
+        "P(budget) and gate counts carry over to hardware; and the benchmark (same QUBO, same "
+        "scoring, certified optimum) is ready to rerun on one. Not checked: whether our "
+        "instance class is hard for classical solvers at all. [inferred]",
+    ]),
+    P("10. For the pitch", h2),
     P("<b>Three messages.</b> (1) One energy H turns every hint of the challenge into a term, "
       "and four methods are compared on the same QUBO with the same scoring. (2) The budget "
       "encoding is the main lever: the same SA goes from the optimum to 161 % off by changing "
@@ -392,20 +415,19 @@ page3 = [
       "about 5 % from a certified optimum; the classical baseline is better, and we say so."),
     Spacer(1, 2),
     qa_table(),
-    P("10. Limits and housekeeping", h2),
+    P("11. Limits and housekeeping", h2),
     *bullets([
         "Limits: beta and gamma are our choice; costs are a relative index and targets and "
         "budget are the organisers' assumptions; one seed per large part; noiseless "
         "simulation only; the budget weights were tuned with the solver itself. Large uses "
         "beta = gamma = 0.05 with the area cap, small and medium 0.10 without: compare H "
         "within a size only.",
-        "Pushed at your request to <b>unification</b> (team repo, public); the organisers' "
-        "small and medium meta.json stay uncommitted. Still needs your accounts: open the PR; "
-        "upload C:\\Work\\exports\\final\\challenge4_final.ipynb to the team Colab (section 5 "
-        "reads results/final from the unification branch); tell the team what changed.",
-        "Other methods (null model, XY-QAOA, FALQON, RQAOA, plain and warm-start QAOA, Ket SA, "
-        "slack Hamiltonian, project BF-DCQO, PennyLane QAOA, the teammates' D-Wave QPU "
-        "summaries): results/final/OTHER_METHODS.md.",
+        "Branch <b>unification</b> (team repo, public); organisers' meta.json uncommitted. "
+        "Needs your accounts: open the PR; upload "
+        "C:\\Work\\exports\\final\\challenge4_final.ipynb to the team Colab (section 5 reads "
+        "results/final from the unification branch); tell the team what changed.",
+        "Other methods (null model, XY-QAOA, FALQON, RQAOA, Ket SA, PennyLane QAOA, teammates' "
+        "QPU summaries and more): results/final/OTHER_METHODS.md.",
     ], small),
 ]
 

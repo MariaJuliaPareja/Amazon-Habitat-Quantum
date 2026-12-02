@@ -45,14 +45,13 @@ Results [measured]; files in `results/final/`, figures in `figures/final/`:
   `qa_embedding.csv`) and indexed in `results/final/OTHER_METHODS.md`.
 - Backends: BF-DCQO on Ket, Qiskit Aer and myQLM give the same states (fidelity >= 0.9999997);
   Qiskit Aer is fastest. QAOA (120 evaluations, 200,000 final shots), clean rerun on the laptop
-  with nothing else running (`backend_qaoa.csv`): small Ket 6.5 s vs the toolkit's Qiskit path
-  4.2 s, P(opt) 0.0109 vs 0.0107, TVD 0.034; medium 203.9 s vs 1713.9 s, P(opt) 7.6e-4 vs
-  8.1e-4, TVD 0.167. The COBYLA path differs between simulators. Why Ket wins QAOA
-  (`backend_qaoa_eval.csv`, `scripts/backend_qaoa_eval.py`): qhack's Qiskit `run_qaoa` trains
-  with `qiskit.quantum_info.Statevector` (Qiskit's reference simulator) and uses Aer only for
-  the final sampling. One training evaluation at 20 qubits: Ket 1.49 s, quantum_info 13.2 s,
-  Aer 0.64 s (states agree, fidelity 1.0). So the lead is our toolkit's, not Ket's; with Aer in
-  the loop Qiskit would be about 2.3x faster than Ket [derived].
+  with nothing else running (`backend_qaoa.csv`): small Ket 7.3 s vs Qiskit 3.4 s, P(opt) 0.0109
+  vs 0.0107, TVD 0.034; medium 208.3 s vs 116.2 s, P(opt) 7.6e-4 vs 8.1e-4, TVD 0.167. The COBYLA
+  path differs between simulators. Correction: our first clean rerun had medium Qiskit at
+  1713.9 s (`backend_qaoa_pre_aer.csv`) because qhack's Qiskit `run_qaoa` trained on
+  `qiskit.quantum_info.Statevector`; one training evaluation at 20 qubits takes Ket 1.49 s,
+  quantum_info 13.2 s, Aer 0.64 s (`backend_qaoa_eval.csv`, states agree). Since toolkit commit
+  37b995e (D-19) it trains on Aer; P(opt) and P(budget) are unchanged, only time [measured].
 - Duality gap is exact: on small and medium no price mu >= 0 makes the optimum within budget the
   minimum of the priced QUBO (`scripts/duality_check.py`, every plan enumerated) [derived].
 

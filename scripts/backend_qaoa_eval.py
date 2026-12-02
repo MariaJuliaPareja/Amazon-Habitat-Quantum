@@ -1,8 +1,9 @@
 """Where the QAOA time goes: one CVaR-QAOA evaluation (p = 3) on each simulator path.
 
-qhack's Qiskit run_qaoa trains with qiskit.quantum_info.Statevector (Qiskit's reference
-simulator) and samples the final circuit with Qiskit Aer; qhack's Ket run_qaoa uses Ket's dense
-simulator for both. This times one state (one training evaluation) at 12 and 20 qubits on Ket,
+Until 2 Dec 2026 qhack's Qiskit run_qaoa trained with qiskit.quantum_info.Statevector (Qiskit's
+reference simulator); since toolkit commit 37b995e (D-19) it trains with Aer's statevector method.
+Both sample the final circuit with Qiskit Aer; qhack's Ket run_qaoa uses Ket's simulator for both.
+This times one state (one training evaluation) at 12 and 20 qubits on Ket,
 quantum_info.Statevector and Qiskit Aer's statevector method, checks the states agree, and times
 the final 200,000-shot sampling on Ket and Aer. Same QUBO and priced budget as
 scripts/backend_qaoa.py; random angles (seed 0). Run with nothing else on the machine.
@@ -58,8 +59,8 @@ def tier_rows(tier: str) -> list[dict]:
         return _reorder(np.asarray(aer.run(qc).result().get_statevector()), n)
 
     fns = {"ket": lambda: ket_state(ising, g, be),
-           "qiskit quantum_info.Statevector (used in training)": lambda: qk_state(ising, g, be),
-           "qiskit Aer statevector (not used)": aer_state}
+           "qiskit quantum_info.Statevector (toolkit before 2 Dec)": lambda: qk_state(ising, g, be),
+           "qiskit Aer statevector (toolkit since 2 Dec)": aer_state}
     rows, ref = [], None
     for name, fn in fns.items():
         fn()  # warm-up
