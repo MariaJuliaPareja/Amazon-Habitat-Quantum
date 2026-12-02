@@ -1,6 +1,6 @@
 """Simulated annealing (dwave-samplers) on the same priced QUBO as QA, QAOA and BF-DCQO.
 
-SA is the SimulatedAnnealingSampler the teammates used for their SA and D-Wave QPU runs, with
+SA is the SimulatedAnnealingSampler the teammates used for their SA runs, with
 Ocean's default schedule and sweeps, on the QUBO  H(x) + MU sum_i c_i x_i / B  (src/config.py).
 Every read is one sample; metrics per sample as in scripts/quantum_compare.py:
   p_opt  = P(read is the exact best plan within budget)

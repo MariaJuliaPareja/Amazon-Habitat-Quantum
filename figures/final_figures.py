@@ -1,7 +1,7 @@
 ﻿"""Figures of the final comparison: SA, QA, QAOA, BF-DCQO (2 Dec 2026).
 
-Reads results/final/*.csv (scripts/final_tables.py, sa_dwave.py, fow_bfdcqo.py, backend_qaoa.py,
-qa_embedding.py) and results/olp_timing.csv. Writes figures/final/*.png:
+Reads results/final/*.csv (scripts/final_tables.py, sa_dwave.py, fow_bfdcqo.py, backend_qaoa.py)
+and results/olp_timing.csv. Writes figures/final/*.png:
   f1_pershot.png    P(optimum) and P(within budget) per sample, four methods x three instances
   f2_large_map.png  200-cell map: gap of the final plan to the certified optimum, one dot per run
   f3_duality.png    medium: every plan's H against budget share; why a price on cost misleads
@@ -48,8 +48,7 @@ def _grid(ax, axis="y"):
 
 def f1():
     s = pd.read_csv(FIN / "summary.csv")
-    sim = s[~s.variant.str.contains("QPU")]
-    qpu = s[s.variant.str.contains("QPU")]
+    sim = s
     rnd = {"small": 2.0**-12, "medium": 2.0**-20, "large chunks": 2.0**-20}
     inst = ("small", "medium", "large chunks")
     names = ("small\n12 cells", "medium\n20 cells", "large: 20-cell\nsubproblems")
@@ -77,12 +76,6 @@ def f1():
                     ha="right", va="bottom")
         else:
             ax.set_ylim(0, 1.05)
-            for i, t in enumerate(inst):
-                d = qpu[qpu.instance == t]
-                if len(d):
-                    x = i + (1 - 1.5) * w
-                    ax.plot(x, float(d.p_feas.iloc[0]), marker="D", ms=6, color=INK,
-                            mfc="white", mew=1.5, zorder=5)
         ax.set_xticks(range(3), names)
         ax.set_title(title)
         _grid(ax)
@@ -92,8 +85,6 @@ def f1():
     handles = [Patch(color=COL[m], label=m + (" (simulated)" if m == "QA" else ""))
                for m in METHODS]
     handles += [Line2D([], [], marker="x", ls="", color=INK, mew=2, label="0 samples optimal"),
-                Line2D([], [], marker="D", ls="", color=INK, mfc="white", mew=1.5,
-                       label="QA on D-Wave QPU (P(optimal) = 0)"),
                 Line2D([], [], ls="--", color=REF, label="random guess")]
     fig.legend(handles=handles, ncol=7, frameon=False, fontsize=7.5, loc="lower center",
                bbox_to_anchor=(0.5, 0.0), handlelength=1.4, columnspacing=1.2)
@@ -131,11 +122,10 @@ def f2():
         ax.vlines(med, y - 0.3, y + 0.3, color=INK, lw=1.5)
         ax.text(med + 0.15, y + 0.2, f"median {med:.1f} % ({len(g)} runs)", fontsize=7.5,
                 color=INK, ha="left")
-    fig.text(0.01, 0.01, "Not on this chart. QA: the whole map needs a 200-qubit clique; it does "
-             "not embed in Advantage (Pegasus P16), an ideal Zephyr Z15 graph holds it with "
-             "2,800 qubits and chains of 14.\nQAOA: 200 qubits cannot be simulated. Both are "
-             "measured on the 20-cell subproblems instead (per-shot figure).", fontsize=7.5,
-             color=MUTED, va="bottom")
+    fig.text(0.01, 0.01, "Not on this chart. QA and QAOA are simulated on a classical computer "
+             "(no quantum hardware), and a 200-qubit state cannot be simulated.\nBoth are "
+             "measured on the 20-cell subproblems of the large map instead (per-shot figure).",
+             fontsize=7.5, color=MUTED, va="bottom")
     ax.axvline(0, color=REF, lw=1, ls="--")
     ax.set_yticks(range(len(rows)), [r[0] for r in rows])
     ax.set_ylim(-0.6, len(rows) - 0.4)
@@ -172,7 +162,7 @@ def f3():
     sa = t.x_of([798, 799, 800, 801, 803])
     ax.plot(spend[opt], H[opt], "*", ms=13, color=INK, label="optimal plan within budget")
     ax.plot(sa @ t.cost / t.B, t.H(sa)[0], "o", ms=8, color=COL["SA"], mec="white",
-            label="where SA and the QPU land")
+            label="where SA lands")
     ax.axvline(1, color=REF, lw=1)
     ax.text(1.01, -0.9, "budget", fontsize=7.5, color=MUTED)
     ax.set_xlim(0.3, 1.6)

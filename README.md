@@ -6,12 +6,11 @@ Benchmark of a trivial greedy baseline and four optimization approaches, one cla
 
 ## Final comparison (2 Dec 2026)
 
-Four methods on the same QUBO per instance, scored by one rule (best sample within budget, by the true objective): simulated annealing (SA, `dwave-samplers`), quantum annealing (QA: D-Wave QPU on small and medium, digitized annealing in simulation), QAOA (CVaR, p = 3) and BF-DCQO. Results, figures and their reading: [`STATE.md`](STATE.md) section "Final comparison", `results/final/`, `figures/final/`, and the viewer (`python -m http.server` from the repo root, then open `/viewer/`, tab "Final: four methods"). No quantum advantage is claimed: on the full 200-cell map, classical SA with a suitable budget penalty reaches the certified optimum and BF-DCQO in Fog of War ends 4 to 10 % above it. Other methods tried earlier: `results/final/OTHER_METHODS.md`.
+Four methods on the same QUBO per instance, scored by one rule (best sample within budget, by the true objective): simulated annealing (SA, `dwave-samplers`), quantum annealing (QA, simulated as digitized annealing; we have no D-Wave hardware access), QAOA (CVaR, p = 3) and BF-DCQO. Results, figures and their reading: [`STATE.md`](STATE.md) section "Final comparison", `results/final/`, `figures/final/`, and the viewer (`python -m http.server` from the repo root, then open `/viewer/`, tab "Final: four methods"). No quantum advantage is claimed: on the full 200-cell map, classical SA with a suitable budget penalty reaches the certified optimum and BF-DCQO in Fog of War ends 4 to 10 % above it. Other methods tried earlier: `results/final/OTHER_METHODS.md`.
 
 ```
 python -I scripts/unified_score.py        # one scorer; re-scores every plan, writes instances.json
 python -I scripts/sa_dwave.py             # SA: small, medium, 20-cell subproblems, whole map
-python -I scripts/qa_embedding.py         # QA: clique embedding on D-Wave graphs (no QPU call)
 python -I scripts/fow_bfdcqo.py 0 qiskit  # BF-DCQO in Fog of War on the 200-cell map (seeds 0-2)
 python -I scripts/backend_qaoa.py <conserv_parent> <data>   # QAOA on Ket and Qiskit Aer
 python -I scripts/final_tables.py         # results/final/summary.csv, large_map.csv
@@ -36,25 +35,14 @@ These two goals pull against each other: coverage wants cells spread out, connec
 |---|---|---|---|---|
 | 0 | **Greedy** | Classical, trivial baseline | CPU | Hard check (stop when the next cell does not fit) |
 | 1 | **Simulated annealing** | Classical baseline | CPU (`dwave-samplers`) | Penalty |
-| 2 | **Quantum annealing (pure QPU)** | Quantum, analog | D-Wave QPU (`DWaveSampler`) | Penalty |
+| 2 | **Quantum annealing (simulated)** | Quantum, analog, simulated as digitized annealing | Ket simulator (no D-Wave hardware access) | Penalty (price) |
 | 3 | **Fog-of-War BF-DCQO** *(main proposal)* | Quantum, gate-based, annealing-inspired | Ket (LNCC quantum simulator) | Penalty (unbalanced) |
-| 4 | **Hybrid annealing** | Quantum-classical | D-Wave Leap hybrid CQM solver | Native constraint |
 
-### Pure QPU vs hybrid (D-Wave)
+### No quantum hardware
 
-| | Pure QPU (method 2) | Hybrid (method 4) |
-|---|---|---|
-| What runs | The whole QUBO is annealed on the quantum chip | Proprietary classical heuristics in the cloud, which send selected subproblems to the QPU |
-| Input | QUBO / BQM only, so constraints must be penalties | CQM: objective + equality/inequality constraints |
-| Size limit | Bounded by minor embedding: dense problems need chains of physical qubits (largest clique on Advantage/Pegasus ≈ 180) | Very large problems (far beyond our 200 cells) |
-| What you control | `num_reads`, `annealing_time`, `chain_strength`, embedding | Mostly `time_limit` |
-| Output | Many raw samples, chain-break statistics | A few best solutions |
-| Transparency | Fully transparent: every sample comes from the QPU | Black box: the share of quantum work is unknown |
-| Role in this benchmark | The "textbook" quantum annealing reference | Industrial state-of-the-art reference |
+We do not have access to D-Wave (or any other) quantum hardware. Quantum annealing, QAOA and BF-DCQO all run as classical state-vector simulations (Ket, with Qiskit Aer and myQLM as cross-checks), which limits them to about 20-22 qubits; at 200 cells they run on 20-cell subproblems only. SA runs on the CPU with `dwave-samplers` (a classical library; no D-Wave account needed). The D-Wave QPU and Leap hybrid CQM runs planned earlier are dropped.
 
 The greedy baseline picks the best cell one at a time (habitat contribution + adjacency, divided by cost) until the budget runs out. It ignores redundancy between cells and competition for the budget, which is exactly the failure the challenge warns about (*"the best set of cells is not the list of the best cells taken one by one"*). If it scores clearly worse than the other methods, that shows the problem is not trivial.
-
-Because the hybrid solver handles the budget natively and adds classical compute, it is not a like-for-like comparison. We report it as the industrial reference.
 
 ### Fairness rules
 
@@ -102,9 +90,8 @@ Statevector simulation needs 16 MB at 20 qubits, 0.5 GB at 25 and 16 GB at 30. C
 |---|---|---|---|
 | Greedy | full | full | full |
 | Simulated annealing | full | full | full + chunked |
-| Pure QPU | full | full | chunked (dense 200-node QUBO exceeds clique embedding) |
+| Quantum annealing (simulated) | full | full | 20-cell subproblems (200 qubits cannot be simulated) |
 | Fog-of-War BF-DCQO | full + chunked | full + chunked | chunked |
-| Hybrid CQM | full | full | full |
 
 ## Data preparation
 
@@ -126,7 +113,7 @@ Validation checks: unique ids, valid status, positive costs, habitat area ≤ ce
 
 ## Metrics
 
-Objective value, approximation ratio, % of feasible samples, probability of sampling the optimum, coverage per habitat, number of connected blocks, runtime, and resources (qubits, circuit depth and CNOT count for gate-based methods; QPU access time and chain breaks for D-Wave).
+Objective value, approximation ratio, % of feasible samples, probability of sampling the optimum, coverage per habitat, number of connected blocks, runtime, and resources (qubits, circuit depth and CNOT count for gate-based methods).
 
 ## Repository structure
 
@@ -139,8 +126,6 @@ Objective value, approximation ratio, % of feasible samples, probability of samp
 │   ├── prepare_data.py       # validation, graph, shared QUBO objective
 │   ├── greedy.py             # trivial baseline
 │   ├── simulated_annealing.py
-│   ├── dwave_qpu.py          # pure quantum annealing
-│   ├── dwave_hybrid.py       # Leap hybrid CQM
 │   ├── fog_of_war_demo.py    # discover, chunk loading, HUD, GIF (--solver exact|bfdcqo)
 │   ├── bf_dcqo.py            # BF-DCQO circuits in Ket + fog-of-war hook
 │   └── evaluate.py           # common metrics and brute-force / MILP reference
@@ -157,9 +142,8 @@ Objective value, approximation ratio, % of feasible samples, probability of samp
 - [x] Brute-force reference on `small` and `medium` (`STATE.md` section 3)
 - [x] Per-shot comparison of quantum methods vs classical SA on `small` and `medium` (`results/`, `STATE.md`)
 - [ ] Greedy baseline
-- [ ] Simulated annealing baseline
-- [ ] D-Wave pure QPU runs
-- [ ] D-Wave hybrid CQM runs
+- [x] Simulated annealing baseline (`scripts/sa_dwave.py`)
+- [x] Quantum annealing, simulated (digitized annealing; no D-Wave hardware access, so no QPU or hybrid CQM runs)
 - [x] BF-DCQO in Ket (`src/bf_dcqo.py`): first-order CD term with exact variational $\alpha(\lambda)$, impulse regime, bias-field updates, budget by unbalanced penalty
 - [x] BF-DCQO vs brute force on real `large` chunks (`tests/test_bf_dcqo.py`): exact optimum in 5/6 (warm start) and 6/6 (cold start) chunks of 12–20 qubits; at 20 qubits, uniform random sampling with the same shots misses it
 - [x] Full Fog-of-War with BF-DCQO on `large` (simulator): H = −1.768 vs −1.874 with exact chunk solves (`figures/fog_of_war_large_bfdcqo.gif`)

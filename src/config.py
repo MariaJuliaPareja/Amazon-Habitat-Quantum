@@ -103,7 +103,7 @@ OTHER_QUANTUM = dict(shots_final=200_000, maxiter=120, falqon_layers=30, falqon_
 # ================================================================== 3b. Final comparison (2 Dec)
 # The four methods of the final comparison, all on the same QUBO within each table:
 #   SA       dwave-samplers SimulatedAnnealingSampler, Ocean default schedule (as the teammates)
-#   QA       D-Wave QPU (teammates, small and medium) and digitized annealing (gate simulation)
+#   QA       digitized annealing (gate simulation); no D-Wave hardware access
 #   QAOA     run_qaoa(p=3, cvar_alpha=0.1), the repo's CVaR-QAOA (scripts/quantum_compare.py)
 #   BF-DCQO  toolkit version, BF_TOOLKIT (per shot) and BF_TOOLKIT_FOW (Fog of War)
 SA_DWAVE = dict(reads=1000)                       # reads per run (teammates used 1000)

@@ -15,30 +15,34 @@ SA, QA, QAOA, BF-DCQO. Everything else is indexed in `results/final/OTHER_METHOD
 | method | what runs | parameters (`src/config.py` section 3b) |
 |---|---|---|
 | SA | dwave-samplers `SimulatedAnnealingSampler` (the teammates' SA) | 1000 reads, Ocean default schedule, seeds 0-2 |
-| QA | D-Wave QPU (teammates' runs, small and medium, summaries only) and digitized annealing (gate simulation, 50 steps, T = 25) | QPU 1000 reads, 50 us; no new QPU calls |
+| QA | digitized annealing (gate simulation, 50 steps, T = 25); no D-Wave hardware access | one simulated state, sampled |
 | QAOA | the repo's `run_qaoa(p=3, cvar_alpha=0.1)` (Ket), not the PennyLane notebook QAOA | COBYLA maxiter 120, 200,000 final shots |
 | BF-DCQO | toolkit version (`qhack.bfdcqo`) | 10 x 1000 shots per shot; 6 x 4000 per chunk in Fog of War |
 
-Fog of War is used for BF-DCQO only. SA runs on all 200 cells at once; QA and QAOA cannot run on
-200 variables, so all four are also measured on the 7 Fog-of-War subproblems of 20 cells.
+Fog of War is used for BF-DCQO only. SA runs on all 200 cells at once. QA, QAOA and BF-DCQO are
+state-vector simulations (we have no quantum hardware) and 200 qubits cannot be simulated, so all
+four are also measured on the 7 Fog-of-War subproblems of 20 cells.
 Every plan is re-scored by one scorer (`scripts/unified_score.py`, all teammates' plans match).
 
 Results [measured]; files in `results/final/`, figures in `figures/final/`:
 - Per sample, P(optimal) small / medium / large chunks (median of 7): SA 0 / 0 / 0; QA simulated
-  6.5e-4 / 2.5e-4 / 1.9e-3; QA on the QPU 0 / 0 / not run; QAOA 1.1e-2 / 7.6e-4 / 1.1e-3;
+  6.5e-4 / 2.5e-4 / 1.9e-3; QAOA 1.1e-2 / 7.6e-4 / 1.1e-3;
   BF-DCQO 1.1e-3 / 5.3e-4 / 2.6e-3; random guess 2.4e-4 / 9.5e-7 / 9.5e-7 (`summary.csv`).
-- SA and the QPU miss the optimum on small and medium because the budget is a price: the lowest
-  priced plan is a cheaper plan (duality gap, `figures/final/f3_duality.png`). SA's best plan is
-  5.8 % worse in H on small, 2.3 % on medium.
+- SA misses the optimum on small and medium because the budget is a price: the lowest priced
+  plan is a cheaper plan (duality gap, `figures/final/f3_duality.png`). SA's best plan is 5.8 %
+  worse in H on small, 2.3 % on medium. A quantum annealer sampling the same priced QUBO would
+  face the same gap [inferred].
 - Large map, gap of the final plan to the certified optimum H* = -1.888052 (`large_map.csv`):
   SA on the whole map with the unbalanced penalty at the whole-map weights of
   `src/classical_benchmarks.py` (l1 0.2, l2 0.05): 0.0 % on 3 of 3 seeds (1.0-1.9 % of reads
   optimal); SA with the price at the config MU (3.22): 2.2-5.3 %; SA with the chunk penalty
   weights (l1 0.9, l2 0.1): 30.6 %; BF-DCQO in Fog of War: 4.3-10.1 % (7 runs, median 5.0 %).
   The budget encoding matters more than the solver at this size.
-- QA on hardware at 200 variables: the dense QUBO needs a 200-clique; it does not embed in
-  Pegasus P16 (largest clique 180) or Zephyr Z12; an ideal Zephyr Z15 holds it with 2,800 qubits
-  and chains up to 14 (`qa_embedding.csv`, offline, no QPU). QAOA: 200 qubits not simulable.
+- QA and QAOA on the whole map: not run, a 200-qubit state cannot be simulated [derived].
+- No quantum hardware: the teammates' D-Wave QPU summaries and the offline clique-embedding
+  estimate were removed from the final outputs (Kevin, 2 Dec: no hardware runs of our own, and no
+  hardware to come). They are kept in `results/side/` (`qa_qpu_teammates.csv`,
+  `qa_embedding.csv`) and indexed in `results/final/OTHER_METHODS.md`.
 - Backends: BF-DCQO on Ket, Qiskit Aer and myQLM give the same states (fidelity >= 0.9999997);
   Qiskit Aer is fastest. QAOA (120 evaluations, 200,000 final shots) on Ket and Qiskit Aer
   (`backend_qaoa.csv`): small 10.5 s vs 5.6 s, P(opt) 0.0109 vs 0.0107, TVD 0.034; medium
@@ -52,7 +56,7 @@ in one state, so every SA call uses `seed + 1`; (3) `load_reference()` in
 `results/classical_large.json`; (4) viewer: new default tab "Final: four methods", Benchmark tab
 renamed "Other methods", cap text from the export's `params.cap`, duplicated `budgetStory` branch
 merged. Not done: QA in Fog of War and QAOA in Fog of War (dropped by Kevin's scope rule), any
-new QPU run, any LNCC run.
+QPU run (no hardware access), any LNCC run.
 
 Reproduce (from the repo root, `qhack` toolkit installed, organisers' `conserv` package and data
 as arguments where shown):
@@ -60,10 +64,9 @@ as arguments where shown):
 ```
 python -I scripts/unified_score.py
 python -I scripts/sa_dwave.py
-python -I scripts/qa_embedding.py
 python -I scripts/fow_bfdcqo.py <seed> [qiskit|ket|qlm]
 python -I scripts/backend_qaoa.py <conserv_parent> <data>
-python -I scripts/final_tables.py [<folder with solucao_*_qpu.json>]
+python -I scripts/final_tables.py
 python -I figures/final_figures.py
 python scripts/make_manifest.py; python -m http.server  # then open /viewer/
 ```
@@ -106,8 +109,9 @@ Ket SA, null model on; FALQON, classical SA, quantum annealing, other quantum me
 | Full Fog-of-War with BF-DCQO on `large` | done, 5 runs, with null model, exact chunks and global SA [measured] | section 3b, `results/large_benchmark.csv` |
 | Quantum-method comparison on small (3 seeds) and medium (seed 0), per-shot metrics | done [measured] | `results/cmp_*.csv`, `scripts/quantum_compare.py` |
 | HUBO (higher-power budget penalty) check | done [measured] | `results/hubo_small.csv`, `scripts/hubo_*.py` |
-| SA (dwave-samplers), D-Wave QPU | done 2026-12-02 (SA: `scripts/sa_dwave.py`; QPU: teammates' runs, re-scored) [measured] | section "Final comparison" |
-| Greedy, D-Wave hybrid CQM | greedy in `src/classical_benchmarks.py` (large); CQM not run | |
+| SA (dwave-samplers) | done 2026-12-02 (`scripts/sa_dwave.py`) [measured] | section "Final comparison" |
+| D-Wave QPU, hybrid CQM | dropped 2026-12-02: no hardware access; QA is simulated | |
+| Greedy | greedy in `src/classical_benchmarks.py` (large) | |
 | LNCC run | not started (needs LNCC access through VPN and JupyterHub) | |
 | Ket vs QLM (myQLM, not LNCC) vs Qiskit, small/medium/large | done on the OLP [measured] | section 3c, `results/OLP_SUMMARY.md` |
 | Per-shot comparison of every method on large (8 real chunks) | done [measured] | section 3d, `results/LARGE_COMPARE.md` |
@@ -435,7 +439,6 @@ or 77-100 % of samples within 1 % are withdrawn. `olp_solve.csv` `last_iter_p_ne
 Large-chunk figures already used 1 % of H and are unchanged.
 
 Work not started:
-- Hybrid CQM baseline (SA and the QPU are done, see "Final comparison").
 - `src/evaluate.py` (common metrics, MILP reference for `large`).
 - Port `scripts/*.py` off the organisers' `conserv` package to `src/prepare_data.py` loaders, so
   the results regenerate from this repo alone.

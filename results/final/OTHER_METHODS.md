@@ -25,9 +25,13 @@ reads most of these files.
 | HUBO formulation and BF-DCQO on it | `results/hubo_small.csv` | `scripts/hubo_bfdcqo.py`, `scripts/hubo_gap.py` |
 | spectrum and landscape studies | `results/eigen_spectrum.csv`, `results/landscape_local_minima.csv`, `results/when_quantum.csv` | `scripts/eigen_spectrum.py`, `figures/energy_landscape.py`, `scripts/when_quantum.py` |
 | PennyLane QAOA of the team notebook | the team notebook (`challenge4_habitat_protection_qaoa*.ipynb`), not re-run | notebook |
-| hard-target formulation, CP-SAT, D-Wave QPU maps | `habitat anneling/` (teammates' folder; its QPU summaries for small and medium are used in the final comparison as QA on hardware) | `habitat anneling/run.py` |
+| hard-target formulation, CP-SAT, D-Wave QPU maps | `habitat anneling/` (teammates' folder) | `habitat anneling/run.py` |
+| D-Wave QPU summaries (teammates, small and medium, 1000 reads) | `results/side/qa_qpu_teammates.csv` (removed from the final comparison: no hardware runs of our own and no hardware access) | teammates' `solucao_*_qpu.json` |
+| clique embedding of each instance on ideal D-Wave graphs (Pegasus P16, Zephyr Z12/Z15; offline, no QPU) | `results/side/qa_embedding.csv` (removed from the final comparison for the same reason) | `scripts/qa_embedding.py` |
 
 Notes
 - The XY-QAOA and null-model rows are excluded from the final comparison by Kevin's scope rule
   (2 Dec): the final QAOA is the repo's `run_qaoa(p=3, cvar_alpha=0.1)`.
 - `fow_null_0.json` stays as it is; it is not used by any final output.
+- QA in the final comparison is simulated only (digitized annealing); we have no quantum hardware
+  (Kevin, 2 Dec).

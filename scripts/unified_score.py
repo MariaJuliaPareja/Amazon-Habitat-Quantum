@@ -5,7 +5,7 @@ clip of each tier. This script:
   1. finds the exact optimum of small and medium by enumeration (budget as a hard rule);
   2. finds the price MU of the config rule (smallest grid value whose priced minimum fits the
      budget; grid in H/2 units, so MU_H = 2 x grid value) and the plan that is the priced minimum;
-  3. re-scores every plan the team reported (teammates' solucao_*.json: CP-SAT, SA, QPU; the
+  3. re-scores every plan the team reported (teammates' solucao_*.json: CP-SAT, SA; the
      certified MILP plan of the large map; results/selected_plans.csv) and checks the H they state.
 Output: results/final/rescore.csv and results/final/instances.json. Exits non-zero on a mismatch.
 
@@ -131,11 +131,6 @@ def main():
                 if key in d and d[key].get("solution"):
                     s = d[key]["solution"]
                     rows.append(plan_row(t, p.name, key, s["selected_cells"], s["objective_pure"]))
-        pq = team_dir / f"{TEAM_FILES[tier]}_qpu.json"
-        if pq.exists():
-            d = json.loads(pq.read_text())
-            rows.append(plan_row(t, pq.name, "D-Wave QPU", d["selected_cells"],
-                                 d["objective_pure"]))
         # earlier project plans
         with open(ROOT / "results/selected_plans.csv") as f:
             rows.extend(plan_row(t, "selected_plans.csv", r["method"],
