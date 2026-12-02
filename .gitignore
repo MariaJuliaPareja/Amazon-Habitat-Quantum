@@ -12,9 +12,19 @@ venv/
 data/raw/
 *.tif
 
+# Organisers' data added on branch kevin was kept out of the repository due to privacy concerns:
+# the official meta.json for small and medium, and everything derived in data/processed/.
+# Get them from the challenge folder (challenge_4_habitat_protection/data/).
+data/amazon/small/meta.json
+data/amazon/medium/meta.json
+data/processed/
+
 # Outputs
 results/*.npy
 results/*.pkl
+
+# Organisers' small/medium budget and targets, extracted only for the audit.
+results/unified/private/
 
 # OS
 .DS_Store

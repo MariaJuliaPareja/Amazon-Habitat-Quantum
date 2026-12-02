@@ -1,0 +1,71 @@
+{
+  "name": "amazon_medium",
+  "n_free": 20,
+  "n_protected": 7,
+  "n_excluded": 0,
+  "budget": 22472.1,
+  "min_cost_all_targets": 37453.5,
+  "cells_in_min_cost_plan": 9,
+  "target_fraction": 0.6,
+  "budget_fraction": 0.6,
+  "targets": {
+    "forest": {
+      "target_ha": 26028.9,
+      "already_protected_ha": 13178.1
+    },
+    "flooded_forest": {
+      "target_ha": 1281.12,
+      "already_protected_ha": 1011.9
+    },
+    "wetland": {
+      "target_ha": 789.48,
+      "already_protected_ha": 163.0
+    },
+    "grassland": {
+      "target_ha": 19884.36,
+      "already_protected_ha": 8968.9
+    }
+  },
+  "units": {
+    "habitat": "hectares",
+    "cost": "relative index (proxy, see APPENDICES.md)",
+    "x_km_y_km": "km"
+  },
+  "dataset": "amazon",
+  "tier": "medium",
+  "bbox": [
+    -61.6,
+    1.2,
+    -60.0,
+    3.0
+  ],
+  "h3_resolution": 6,
+  "centre": [
+    2.617,
+    -60.225
+  ],
+  "protected_areas_in_box": [
+    "Canauanim",
+    "Estação Ecológica Niquiá",
+    "Floresta Nacional De Roraima",
+    "Jacamim",
+    "Malacacheta",
+    "Manoa/Pium",
+    "Moskow",
+    "Muriru",
+    "Parque Nacional Do Viruá",
+    "Parque Nacional Serra Da Mocidade",
+    "Raimundão",
+    "Reserva De Desenvolvimento Sustentável Xeriuini",
+    "Sucuba",
+    "São Marcos - RR",
+    "Tabalascada",
+    "Viruá National Park",
+    "Yanomami"
+  ],
+  "sources": {
+    "land_cover": "MapBiomas Collection 11, year 2024 (CC-BY-4.0)",
+    "protected_areas": "UNEP-WCMC & IUCN, Protected Planet (WDPA)"
+  },
+  "built_by": "conserv.real.build_table + conserv.build.make_instance"
+}

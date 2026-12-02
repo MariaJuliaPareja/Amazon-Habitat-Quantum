@@ -1,0 +1,20 @@
+{
+  "arrangement": "facil",
+  "tier": "small",
+  "backend": "D-Wave QPU (quantum annealing)",
+  "num_reads": 1000,
+  "annealing_time_us": 50.0,
+  "wall_seconds": 0.005,
+  "feasible_samples": 22,
+  "feasible_fraction": 0.022,
+  "p_opt_sampled": 0.0,
+  "objective_pure": 0.146153,
+  "cost": 12237.4,
+  "budget": 15609.0,
+  "budget_usage": 0.784,
+  "selected_cells": [
+    799,
+    801,
+    811
+  ]
+}

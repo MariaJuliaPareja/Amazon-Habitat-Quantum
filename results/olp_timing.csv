@@ -1,0 +1,13 @@
+case,n,backend,seconds_median,seconds_min,fidelity_vs_ket,couplings
+small,12,ket,0.168,0.157,1.0,66
+small,12,qlm,0.844,0.392,1.0,66
+small,12,qiskit,0.133,0.125,1.0,66
+medium sub,16,ket,0.478,0.475,1.0,120
+medium sub,16,qlm,5.629,4.327,1.0,120
+medium sub,16,qiskit,0.458,0.456,1.0,120
+medium,20,ket,9.322,9.112,1.0,190
+medium,20,qlm,18.876,17.782,0.9999999997,190
+medium,20,qiskit,4.756,4.718,0.9999999997,190
+large chunk,22,ket,39.193,37.358,1.0,231
+large chunk,22,qlm,73.822,71.349,0.9999997201,231
+large chunk,22,qiskit,23.094,22.903,0.9999997201,231

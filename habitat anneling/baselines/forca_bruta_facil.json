@@ -1,0 +1,345 @@
+{
+  "key": "bruteforce_small_exact",
+  "status": "completed",
+  "exact_enumeration": true,
+  "solver": "exhaustive_selection_plus_analytic_optimal_slack",
+  "enumerated_selections": 4096,
+  "enumeration_seconds": 0.17905868799994096,
+  "identity": {
+    "instance": "small",
+    "instance_name": "amazon_small",
+    "solver": "bruteforce",
+    "parameters": {
+      "delta": 50.0,
+      "lambda_": 0.5,
+      "alpha": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "pb": 0.002,
+      "beta_e": 0.014705882352941176,
+      "beta_a": 0.014705882352941176
+    }
+  },
+  "model": {
+    "instance": "amazon_small",
+    "tier": "small",
+    "selection_variables": 12,
+    "slack_variables": 9,
+    "logical_variables": 21,
+    "nonzero_couplers": 210,
+    "offset": 195.68800000000002,
+    "parameters": {
+      "delta": 50.0,
+      "lambda_": 0.5,
+      "alpha": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "pb": 0.002,
+      "beta_e": 0.014705882352941176,
+      "beta_a": 0.014705882352941176
+    },
+    "integer_budget": 312
+  },
+  "summary": {
+    "best_budget_feasible": {
+      "sample": {
+        "x0": 0,
+        "x1": 0,
+        "x2": 0,
+        "x3": 0,
+        "x4": 1,
+        "x5": 0,
+        "x6": 1,
+        "x7": 0,
+        "x8": 0,
+        "x9": 0,
+        "x10": 1,
+        "x11": 0,
+        "y0": 1,
+        "y1": 0,
+        "y2": 0,
+        "y3": 0,
+        "y4": 0,
+        "y5": 0,
+        "y6": 1,
+        "y7": 0,
+        "y8": 0
+      },
+      "cells": [
+        799,
+        801,
+        811
+      ],
+      "cost": 12237.4,
+      "budget": 15609.0,
+      "budget_feasible": true,
+      "integer_residual": 0,
+      "quantized_exact": true,
+      "energy_qubo": 0.07771479790599756,
+      "energy_hamiltonian": 0.07771479790598063,
+      "residuals": [
+        0.6180468373585954,
+        0.15394148165262866,
+        0.12923953923734666,
+        0.35181042881974234
+      ],
+      "coverage_term": 0.13653832731774534,
+      "selected_adjacencies": 2,
+      "protected_contacts": 2,
+      "connectivity": 0.11764705882352941,
+      "objective_without_budget": 0.07771479790598064
+    },
+    "best_by_energy": {
+      "sample": {
+        "x0": 0,
+        "x1": 0,
+        "x2": 0,
+        "x3": 0,
+        "x4": 1,
+        "x5": 0,
+        "x6": 1,
+        "x7": 0,
+        "x8": 0,
+        "x9": 0,
+        "x10": 1,
+        "x11": 0,
+        "y0": 1,
+        "y1": 0,
+        "y2": 0,
+        "y3": 0,
+        "y4": 0,
+        "y5": 0,
+        "y6": 1,
+        "y7": 0,
+        "y8": 0
+      },
+      "cells": [
+        799,
+        801,
+        811
+      ],
+      "cost": 12237.4,
+      "budget": 15609.0,
+      "budget_feasible": true,
+      "integer_residual": 0,
+      "quantized_exact": true,
+      "energy_qubo": 0.07771479790599756,
+      "energy_hamiltonian": 0.07771479790598063,
+      "residuals": [
+        0.6180468373585954,
+        0.15394148165262866,
+        0.12923953923734666,
+        0.35181042881974234
+      ],
+      "coverage_term": 0.13653832731774534,
+      "selected_adjacencies": 2,
+      "protected_contacts": 2,
+      "connectivity": 0.11764705882352941,
+      "objective_without_budget": 0.07771479790598064
+    },
+    "best_energy": {
+      "sample": {
+        "x0": 0,
+        "x1": 0,
+        "x2": 0,
+        "x3": 0,
+        "x4": 1,
+        "x5": 0,
+        "x6": 1,
+        "x7": 0,
+        "x8": 0,
+        "x9": 0,
+        "x10": 1,
+        "x11": 0,
+        "y0": 1,
+        "y1": 0,
+        "y2": 0,
+        "y3": 0,
+        "y4": 0,
+        "y5": 0,
+        "y6": 1,
+        "y7": 0,
+        "y8": 0
+      },
+      "cells": [
+        799,
+        801,
+        811
+      ],
+      "cost": 12237.4,
+      "budget": 15609.0,
+      "budget_feasible": true,
+      "integer_residual": 0,
+      "quantized_exact": true,
+      "energy_qubo": 0.07771479790599756,
+      "energy_hamiltonian": 0.07771479790598063,
+      "residuals": [
+        0.6180468373585954,
+        0.15394148165262866,
+        0.12923953923734666,
+        0.35181042881974234
+      ],
+      "coverage_term": 0.13653832731774534,
+      "selected_adjacencies": 2,
+      "protected_contacts": 2,
+      "connectivity": 0.11764705882352941,
+      "objective_without_budget": 0.07771479790598064
+    }
+  },
+  "audit": {
+    "instance": "amazon_small",
+    "tier": "small",
+    "selected_cells": [
+      799,
+      801,
+      811
+    ],
+    "invalid_cell_ids": [],
+    "new_area_by_habitat": {
+      "forest": 3377.1000000000004,
+      "flooded_forest": 402.8,
+      "wetland": 516.3,
+      "grassland": 3665.7
+    },
+    "initial_protected_area_by_habitat": {
+      "forest": 13178.1,
+      "flooded_forest": 1011.9,
+      "wetland": 163.0,
+      "grassland": 8968.9
+    },
+    "total_protected_area_by_habitat": {
+      "forest": 16555.2,
+      "flooded_forest": 1414.7,
+      "wetland": 679.3,
+      "grassland": 12634.599999999999
+    },
+    "habitats": [
+      {
+        "habitat": "forest",
+        "initial_protected_ha": 13178.1,
+        "new_selected_ha": 3377.1000000000004,
+        "total_protected_ha": 16555.2,
+        "target_ha": 22019.76,
+        "remaining_ha": 5464.559999999998,
+        "target_met": false
+      },
+      {
+        "habitat": "flooded_forest",
+        "initial_protected_ha": 1011.9,
+        "new_selected_ha": 402.8,
+        "total_protected_ha": 1414.7,
+        "target_ha": 1487.99,
+        "remaining_ha": 73.28999999999996,
+        "target_met": false
+      },
+      {
+        "habitat": "wetland",
+        "initial_protected_ha": 163.0,
+        "new_selected_ha": 516.3,
+        "total_protected_ha": 679.3,
+        "target_ha": 755.93,
+        "remaining_ha": 76.63,
+        "target_met": false
+      },
+      {
+        "habitat": "grassland",
+        "initial_protected_ha": 8968.9,
+        "new_selected_ha": 3665.7,
+        "total_protected_ha": 12634.599999999999,
+        "target_ha": 14624.19,
+        "remaining_ha": 1989.590000000002,
+        "target_met": false
+      }
+    ],
+    "total_new_selected_ha": 7961.900000000001,
+    "total_initial_protected_ha": 23321.9,
+    "total_protected_ha": 31283.8,
+    "total_target_ha": 38887.869999999995,
+    "cost": 12237.4,
+    "budget": 15609.0,
+    "budget_remaining": 3371.6000000000004,
+    "integer_cost": 247,
+    "integer_budget": 312,
+    "required_integer_slack": 65,
+    "maximum_integer_slack": 511,
+    "quantized_slack_possible": true,
+    "constraint_checks": {
+      "unique_cell_ids": true,
+      "valid_free_cell_ids": true,
+      "binary_variables": true,
+      "sample_matches_selected_cells": true,
+      "original_budget": true,
+      "quantized_budget_exact": true,
+      "qubo_ising_hamiltonian_consistent": true,
+      "reported_solver_energy_consistent": true
+    },
+    "all_hard_constraints_satisfied": true,
+    "habitat_targets_met": 0,
+    "all_habitat_targets_met": false,
+    "all_verifications_satisfied": false,
+    "evaluation": {
+      "sample": {
+        "x0": 0,
+        "x1": 0,
+        "x2": 0,
+        "x3": 0,
+        "x4": 1,
+        "x5": 0,
+        "x6": 1,
+        "x7": 0,
+        "x8": 0,
+        "x9": 0,
+        "x10": 1,
+        "x11": 0,
+        "y0": 1,
+        "y1": 0,
+        "y2": 0,
+        "y3": 0,
+        "y4": 0,
+        "y5": 0,
+        "y6": 1,
+        "y7": 0,
+        "y8": 0
+      },
+      "cells": [
+        799,
+        801,
+        811
+      ],
+      "cost": 12237.4,
+      "budget": 15609.0,
+      "budget_feasible": true,
+      "integer_residual": 0,
+      "quantized_exact": true,
+      "energy_qubo": 0.07771479790599756,
+      "energy_hamiltonian": 0.07771479790598063,
+      "residuals": [
+        0.6180468373585954,
+        0.15394148165262866,
+        0.12923953923734666,
+        0.35181042881974234
+      ],
+      "coverage_term": 0.13653832731774534,
+      "selected_adjacencies": 2,
+      "protected_contacts": 2,
+      "connectivity": 0.11764705882352941,
+      "objective_without_budget": 0.07771479790598064,
+      "energy_reported": 0.07771479790599756,
+      "energy_difference": 0.0
+    },
+    "audit_error": null,
+    "method_note": "Metas de habitat e conectividade são objetivos suaves, não restrições duras. / Habitat targets and connectivity are soft objectives, not hard constraints. / Metas de hábitat y conectividad son objetivos suaves, no restricciones duras."
+  },
+  "optimality_certificate": {
+    "all_binary_selection_vectors_checked": true,
+    "selection_count": 4096,
+    "slack_method": "Para cada x, y é a representação binária do inteiro mais próximo do valor que anula u_Δ, limitado ao intervalo representável; isso minimiza P_B u_Δ². / For each x, y encodes the closest feasible integer slack, minimizing P_B u_Δ². / Para cada x, y codifica la holgura entera factible más cercana, minimizando P_B u_Δ².",
+    "note": "Otimalidade vale para os dados e pesos gravados neste JSON. / Optimality holds for data and weights recorded in this JSON. / Optimalidad vale para datos y pesos guardados en este JSON."
+  }
+}

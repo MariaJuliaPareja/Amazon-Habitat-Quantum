@@ -4,4 +4,11 @@ matplotlib
 networkx
 scipy
 dwave-ocean-sdk
+dwave-samplers
+dwave-networkx
+minorminer
 ket-lang
+qiskit
+qiskit-aer
+highspy
+reportlab

@@ -1,0 +1,31 @@
+{
+  "files": [
+    "classical_large.json",
+    "fow_exact_0.json",
+    "fow_null_0.json",
+    "fow_bfdcqo_0.json",
+    "fow_bfdcqo_toolkit_0.json",
+    "fow_bfdcqo_toolkit_1.json",
+    "fow_bfdcqo_toolkit_2.json",
+    "large_benchmark.csv",
+    "large_chunks.csv",
+    "large_cmp_0_0_all.csv",
+    "large_cmp_0_0_backends.csv",
+    "large_cmp_1_0_all.csv",
+    "large_cmp_1_0_backends.csv",
+    "large_cmp_2_0_all.csv",
+    "large_cmp_2_0_backends.csv",
+    "large_cmp_3_0_all.csv",
+    "large_cmp_3_0_backends.csv",
+    "large_cmp_4_0_all.csv",
+    "large_cmp_4_0_backends.csv",
+    "large_cmp_5_0_all.csv",
+    "large_cmp_5_0_backends.csv",
+    "large_cmp_6_0_all.csv",
+    "large_cmp_7_0_all.csv",
+    "large_cmp_7_0_backends.csv",
+    "large_cmp_8_0_all.csv",
+    "large_cmp_8_0_backends.csv",
+    "LARGE_COMPARE.md"
+  ]
+}

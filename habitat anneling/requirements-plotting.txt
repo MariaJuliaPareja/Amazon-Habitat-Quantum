@@ -1,0 +1,2 @@
+# Somente para os mapas / Only for maps / Solo para mapas
+matplotlib>=3.7

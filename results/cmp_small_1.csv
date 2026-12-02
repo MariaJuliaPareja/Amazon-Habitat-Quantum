@@ -1,0 +1,25 @@
+tier,seed,solver,p_opt,p_near,p_feas,circuit_evals,cnot_per_circuit,seconds
+small,1,uniform random,0.000244140625,0.000244140625,0.056884765625,0,0,0.0
+small,1,SA restarts (same QUBO),0.0,0.0,0.5190000000000001,0,0,0.2
+small,1,SA restarts (hard budget),0.054,0.054,1.0,0,0,0.2
+small,1,BF-DCQO (10 iterations),0.0011135223217870794,0.0011135223217870794,0.47578867272325986,10,528,4.0
+small,1,BF-DCQO last iteration,6.93137092358384e-07,6.93137092358384e-07,0.9593682113746612,10,528,0.0
+small,1,"DCQO, no bias (1 shot type)",0.0007518805281176544,0.0007518805281176544,0.06102577952689066,1,528,0.0
+small,1,digitized annealing K=50,0.0006532173150990113,0.0006532173150990113,0.43117996603310926,1,6600,0.9
+small,1,QAOA p=1,0.00166,0.00166,0.271705,29,132,1.1
+small,1,QAOA p=3,0.011105,0.011105,0.35905499999999996,110,396,6.6
+small,1,CVaR-QAOA p=3,0.010665,0.010665,0.296255,120,396,8.2
+small,1,warm-start QAOA p=1,0.00236,0.00236,0.287855,35,132,1.1
+small,1,FALQON 30 layers,0.001895,0.001895,0.303705,30,3960,6.4
+small,1,RQAOA (single answer),0.0,0.0,1.0,-1,132,3.2
+small,1,"XY-QAOA p=2, no penalty k=3",0.0,0.0,0.73916,107,360,0.0
+small,1,"XY-QAOA p=2, no penalty k=4",0.00163,0.00163,0.001855,86,360,0.0
+small,1,"XY-QAOA p=2, no penalty k=5",0.0,0.0,0.0,102,360,0.0
+small,1,"XY-QAOA p=2, no penalty sweep k=3..5",0.0005433333333333333,0.0005433333333333333,0.247005,295,360,22.1
+small,1,"XY-QAOA p=2, penalty k=3",0.0,0.0,0.861445,59,360,0.0
+small,1,"XY-QAOA p=2, penalty k=4",0.009405,0.009405,0.01175,119,360,0.0
+small,1,"XY-QAOA p=2, penalty k=5",0.0,0.0,0.0,101,360,0.0
+small,1,"XY-QAOA p=2, penalty sweep k=3..5",0.003135,0.003135,0.291065,279,360,21.3
+small,1,uniform random at k=3,0.0,0.0,0.6772727272727274,0,0,0.0
+small,1,uniform random at k=4,0.00202020202020202,0.00202020202020202,0.0101010101010101,0,0,0.0
+small,1,uniform random at k=5,0.0,0.0,0.0,0,0,0.0

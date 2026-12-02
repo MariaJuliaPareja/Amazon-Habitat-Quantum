@@ -1,0 +1,172 @@
+{
+  "arrangement": "medio",
+  "tier": "medium",
+  "pipeline_version": "2.0.0",
+  "formulation": {
+    "formula": "E_obj = sum_h (1-u_h)^2 - BETA sum_(i,j) x_i x_j - GAMMA sum_i p_i x_i; H = E_obj + MU sum_i (c_i/B) x_i",
+    "beta": 0.1,
+    "gamma": 0.1,
+    "clip_area": false,
+    "habitats_with_targets": [
+      "forest",
+      "flooded_forest",
+      "wetland",
+      "grassland"
+    ],
+    "habitat_weights": {
+      "forest": 1.0,
+      "flooded_forest": 1.0,
+      "wetland": 1.0,
+      "grassland": 1.0
+    },
+    "mu": 3.169786384922228,
+    "mu_selection": "exata (enumeração)",
+    "energy_all_zero_state": 4.0,
+    "energy_all_zero_rule": "E(x=0) = sum_h w_h = nº de habitats com meta = 4",
+    "n_variables": 20,
+    "n_free_edges": 40,
+    "budget": 22472.1,
+    "weights_source": "src/config.py (projeto kevin, 1 Dez 2026)",
+    "targets": {
+      "forest": {
+        "target_ha": 26028.9,
+        "already_protected_ha": 13178.1,
+        "deficit_ha": 12850.800000000001
+      },
+      "flooded_forest": {
+        "target_ha": 1281.12,
+        "already_protected_ha": 1011.9,
+        "deficit_ha": 269.2199999999999
+      },
+      "wetland": {
+        "target_ha": 789.48,
+        "already_protected_ha": 163.0,
+        "deficit_ha": 626.48
+      },
+      "grassland": {
+        "target_ha": 19884.36,
+        "already_protected_ha": 8968.9,
+        "deficit_ha": 10915.460000000001
+      }
+    }
+  },
+  "cpsat": {
+    "parameters": {
+      "time_limit_s": 60.0,
+      "workers": 8
+    },
+    "run": {
+      "backend": "cpsat (objetivo puro + restrição nativa)",
+      "status": "OPTIMAL",
+      "optimality_proven": true,
+      "wall_seconds": 0.072,
+      "n_variables": 20,
+      "n_quadratic_pairs": 190
+    },
+    "solution": {
+      "selected_cells": [
+        21,
+        23,
+        798,
+        799,
+        800,
+        801
+      ],
+      "n_selected": 6,
+      "cost": 22310.3,
+      "budget": 22472.1,
+      "budget_usage": 0.9928,
+      "feasible": true,
+      "objective_pure": -0.602817,
+      "habitat_coverage": {
+        "forest": 0.3336,
+        "flooded_forest": 0.4628,
+        "wetland": 0.9769,
+        "grassland": 1.0
+      },
+      "mean_habitat_coverage": 0.6933,
+      "connected_blocks": 1
+    }
+  },
+  "simulated_annealing": {
+    "parameters": {
+      "reads": 1000,
+      "seed": 42,
+      "budget_encoding": "price MU (penalty)"
+    },
+    "run": {
+      "backend": "dwave-samplers SimulatedAnnealingSampler (QUBO com preço MU)",
+      "num_reads": 1000,
+      "seed": 42,
+      "wall_seconds": 0.355,
+      "feasible_samples": 1000,
+      "feasible_fraction": 1.0,
+      "p_opt_sampled": 0.0,
+      "chosen": "best feasible sample by PURE objective (regra de justiça do projeto)"
+    },
+    "solution": {
+      "selected_cells": [
+        798,
+        799,
+        800,
+        801,
+        803
+      ],
+      "n_selected": 5,
+      "cost": 19430.7,
+      "budget": 22472.1,
+      "budget_usage": 0.8647,
+      "feasible": true,
+      "objective_pure": -0.589071,
+      "habitat_coverage": {
+        "forest": 0.4792,
+        "flooded_forest": 0.7522,
+        "wetland": 0.6809,
+        "grassland": 0.7235
+      },
+      "mean_habitat_coverage": 0.6589,
+      "connected_blocks": 1,
+      "hamiltonian_with_price": 2.151713
+    },
+    "gap_vs_exact": 0.013746
+  },
+  "quantum_annealing": {
+    "status": "executado na QPU",
+    "annealing_time_us": 50.0,
+    "budget_encoding": "price MU (penalty, mesmo QUBO do SA)",
+    "logical_qubits": 20,
+    "couplers": 190,
+    "result_file": "solucao_medio_qpu.json",
+    "objective_pure": -0.589071,
+    "feasible_fraction": 0.218,
+    "p_opt_sampled": 0.0,
+    "wall_seconds": 0.009
+  },
+  "kevin_reference": {
+    "exact_cells": [
+      21,
+      23,
+      798,
+      799,
+      800,
+      801
+    ],
+    "exact_objective": -0.6028,
+    "exact_budget_usage": 0.993,
+    "p_opt_hard_sa": 0.009,
+    "p_opt_penalty_sa": 0.0,
+    "note": "ótimo exato por enumeração; objetivo na escala beta=gamma=0.1"
+  },
+  "comparison": {
+    "exact_match_cpsat_vs_kevin": true,
+    "cpsat_objective": -0.602817,
+    "kevin_exact_objective": -0.6028,
+    "sa_objective": -0.589071,
+    "sa_gap_vs_kevin_exact": 0.013729,
+    "sa_p_opt": 0.0,
+    "kevin_p_opt_hard_sa": 0.009,
+    "kevin_p_opt_penalty_sa": 0.0,
+    "qa_objective": -0.589071,
+    "qa_p_opt": 0.0
+  }
+}
