@@ -179,6 +179,7 @@ of the final comparison.
 - Z. Zhou, Y. Du, X. Tian, D. Tao, *QAOA-in-QAOA: solving large-scale MaxCut problems on small quantum machines*, Phys. Rev. Applied 19, 024027 (2023).
 - E. C. R. da Rosa, R. de Santiago, *Ket Quantum Programming*, J. Emerg. Technol. Comput. Syst. 18(1), 12 (2021), doi:10.1145/3474224.
 - D-Wave Ocean `dwave-hybrid`: `EnergyImpactDecomposer`.
+- Barkoutsos, P. K., Nannicini, G., Robert, A., Tavernelli, I., & Woerner, S. (2020). [Improving Variational Quantum Optimization using CVaR](https://doi.org/10.22331/q-2020-04-20-256). *Quantum*, **4**, 256.
 
 ## Data and attribution
 
