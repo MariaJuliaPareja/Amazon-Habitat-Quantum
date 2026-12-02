@@ -1,0 +1,9 @@
+tier,chunk_row,seed,solver,encoding,A_or_mu,qubits,steps,T0,runs,p_opt,p_near,p_feas,sec_per_run,wall_seconds
+large,0,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,2.658629,20,2000,0.940327,56,0.0,0.0,1.0,8.11,36.7
+large,1,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,0.3221,20,2000,0.865131,56,0.017857142857142856,0.9107142857142857,0.9642857142857143,8.14,36.6
+large,2,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,2.153736,20,2000,0.309816,56,0.0,0.0,1.0,9.12,40.6
+large,3,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.821749,20,2000,0.245353,56,0.0,0.0,0.9821428571428571,8.5,38.1
+large,4,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.418767,20,2000,0.267173,56,0.0,0.0,1.0,8.62,38.3
+large,5,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.513847,20,2000,0.920253,56,0.0,0.0,1.0,8.21,38.3
+large,7,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.518925,20,2000,0.2491,56,0.0,0.0,0.9821428571428571,7.97,35.8
+large,8,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.359674,20,2000,0.246041,56,0.0,0.0,1.0,8.06,36.4

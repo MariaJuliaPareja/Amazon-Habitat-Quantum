@@ -36,7 +36,9 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
-from ket import Process, RY, X, Y, Z, evolve, obs, sample
+from ket import RY, Process, X, Y, Z, evolve, obs, sample
+
+import config as CFG
 
 # ------------------------------------------------------------- Pauli algebra
 # A Pauli string is a frozenset of (qubit, 'X'|'Y'|'Z'); a PauliSum is a dict
@@ -153,8 +155,8 @@ def bf_dcqo(S, lin, cost, B, x0=None, *,
     # ---- penalised QUBO -> normalised Ising
     obj_scale = max(np.abs(S).max(), np.abs(lin).max(), 1e-12)
     scale = max(cost.mean(), 1e-12)
-    l1 = 0.9 * obj_scale if l1 is None else l1
-    l2 = 0.1 * obj_scale if l2 is None else l2
+    l1 = CFG.BF_PROJECT_PENALTY["l1"] * obj_scale if l1 is None else l1
+    l2 = CFG.BF_PROJECT_PENALTY["l2"] * obj_scale if l2 is None else l2
     Sp, lp = budget_penalty(cost, B, l1, l2, scale)
     h, J, _ = qubo_to_ising(S + Sp, lin + lp)
     norm = max(np.abs(h).max(), np.abs(J).max(), 1e-12)

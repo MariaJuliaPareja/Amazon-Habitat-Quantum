@@ -1,10 +1,35 @@
 # Project state: Amazon Habitat Quantum (Challenge 4)
 
-Updated 2026-11-30 by Kevin (branch `kevin`). Tags: [measured] from a script or log in this repo,
+Updated 2026-12-01 by Kevin (branch `kevin`). Tags: [measured] from a script or log in this repo,
 [derived] worked out, [inferred], [assumed], [unverified] not re-run here.
 
 The organisers' data used for this update (official `meta.json` for small and medium, and
 `data/processed/`) was kept out of the repository due to privacy concerns (see section 5).
+
+## 0. Parameters: `src/config.py` (2026-12-01)
+
+Every parameter and switch now lives in `src/config.py`; the scripts read it. The Hamiltonian,
+with its values in the units of the formula:
+
+    H(x) = sum_h (1 - u_h)^2 - BETA sum_{(i,j) in E} x_i x_j - GAMMA sum_i p_i x_i + MU sum_i c_i x_i / B
+
+| size | BETA | GAMMA | cap a_ih at D_h | MU |
+|---|---|---|---|---|
+| small (12 cells) | 0.10 | 0.10 | no | per instance: smallest grid value whose minimum is within budget |
+| medium (20 cells) | 0.10 | 0.10 | no | same |
+| large (200 cells) | 0.05 | 0.05 | yes | same, per chunk |
+
+Small and medium therefore do **not** share the large weights; a rerun of large at 0.10 is open.
+The small/medium code evaluates H/2 (same plans and per-shot results), so it uses BETA/2
+internally; earlier text in this file that says "beta = gamma = 0.05" for small/medium means that
+half-scale value. Refactor check [measured]: model coefficients for small and medium, and the
+exact Fog of War result on large (H = -1.87385), are identical before and after.
+`src/prepare_data.py` now also takes its weights and the cap from the config (small/medium: no
+cap), so a regenerated `data/processed/*/problem.npz` (local only, not used by the results) differs
+from the old one on medium.
+
+Switches in `config.RUN` choose the methods of `scripts/large_compare.py` (reduced scope: BF-DCQO,
+Ket SA, null model on; FALQON, classical SA, quantum annealing, other quantum methods off).
 
 ## 1. Where things stand
 
@@ -15,7 +40,7 @@ The organisers' data used for this update (official `meta.json` for small and me
 | Exact constrained optimum, small and medium | done by enumeration [measured] | section 3 |
 | Fog-of-War explorer (PFS discover, swap cells, budget cap, fill) | done, exact chunk solver | `src/fog_of_war_demo.py` |
 | BF-DCQO in Ket, chunk hook | done | `src/bf_dcqo.py` |
-| BF-DCQO vs brute force on `large` chunks | script exists; README claim 5/6 warm, 6/6 cold [unverified, not re-run here] | `tests/test_bf_dcqo.py` |
+| BF-DCQO vs brute force on `large` chunks | rerun 2026-12-01 after the config refactor: exact optimum 5/6 warm, 6/6 cold [measured] | `python tests/test_bf_dcqo.py` |
 | Full Fog-of-War with BF-DCQO on `large` | done, 5 runs, with null model, exact chunks and global SA [measured] | section 3b, `results/large_benchmark.csv` |
 | Quantum-method comparison on small (3 seeds) and medium (seed 0), per-shot metrics | done [measured] | `results/cmp_*.csv`, `scripts/quantum_compare.py` |
 | HUBO (higher-power budget penalty) check | done [measured] | `results/hubo_small.csv`, `scripts/hubo_*.py` |
@@ -23,7 +48,7 @@ The organisers' data used for this update (official `meta.json` for small and me
 | LNCC run | not started (needs LNCC access through VPN and JupyterHub) | |
 | Ket vs QLM (myQLM, not LNCC) vs Qiskit, small/medium/large | done on the OLP [measured] | section 3c, `results/OLP_SUMMARY.md` |
 | Per-shot comparison of every method on large (8 real chunks) | done [measured] | section 3d, `results/LARGE_COMPARE.md` |
-| Ket's classical solver `ket.qulib.simulated_annealing` as baseline | tuned on small/medium [measured]; large running | `scripts/ket_sa.py`, `results/ket_sa_*.csv` |
+| Ket's classical solver `ket.qulib.simulated_annealing` as baseline | done on small, medium, large chunks and large Fog of War [measured]; all 200 cells at once not run | `scripts/ket_sa.py`, `results/ket_sa_*.csv`, section 3f |
 
 ## 2. New material folded in today
 
@@ -54,40 +79,49 @@ flooded forest against a deficit of 269.2 ha. Both models pick the same constrai
 instances, so the results below hold for the project objective. Note: `fog_of_war_demo.py` uses
 beta = gamma = 0.05 on the project scale, i.e. half the connectivity weight of `problem.npz`.
 
-| | small | medium |
-|---|---|---|
-| free cells | 12 | 20 |
-| budget B | 15,609 | 22,472 |
-| plans within budget | 233 / 4,096 | 10,281 / 1,048,576 |
-| optimum (cell ids) | 798, 799, 801, 804 | 21, 23, 798, 799, 800, 801 |
-| budget used by the optimum | 99.5 % | 99.3 % |
-| project objective at the optimum | 0.1382 | -0.6028 |
+| | small | medium | large |
+|---|---|---|---|
+| free cells | 12 | 20 | 200 |
+| budget B | 15,609 | 22,472 | 74,158 |
+| plans within budget | 233 / 4,096 | 10,281 / 1,048,576 | not enumerable (2^200) |
+| optimum (cell ids) | 798, 799, 801, 804 | 21, 23, 798, 799, 800, 801 | unknown; exact-chunk plan: 21, 417, 419, 422, 423, 708, 757, 781, 782, 788, 795, 798, 799, 800, 801, 804, 810, 820 |
+| budget used by that plan | 99.5 % | 99.3 % | 99.1 % |
+| project objective of that plan | 0.1382 | -0.6028 | -1.874 (best found: -1.888, SA on the whole map, plan not saved) |
 
-**Per-shot probability of the exact optimum** (P_opt; P_near = feasible and within 1 %).
-Small: mean of 3 seeds. Medium: seed 0. Budget for gate-based solvers: Lagrangian penalty
-`mu cost/B` (mu = 1 small, 1.58 medium: the smallest grid value whose unconstrained optimum is
-feasible). [measured]
+Large uses beta = gamma = 0.05 and caps the area, so its H is not comparable with small and medium.
+All large whole-map results are in section 3f.
 
-| method | small P_opt | medium P_opt | medium P_near | two-qubit gates (medium) |
-|---|---|---|---|---|
-| uniform random | 2.4e-4 | 9.5e-7 | 4.8e-6 | 0 |
-| **SA, budget as hard constraint** (classical baseline) | **5.4e-2** | **9.0e-3** | 2.0e-2 | 0 |
-| SA on the same penalty QUBO | 0 | 0 | 0.35 | 0 |
-| BF-DCQO, 10 iterations pooled | 1.1e-3 | 5.3e-4 | 0.13 | 1,520 |
-| BF-DCQO, last iteration only | 6.9e-7 | 7.0e-7 | 0.85 | 1,520 |
-| digitized annealing, 50 steps | 6.5e-4 | 2.5e-4 | 2.0e-3 | 19,000 |
-| QAOA p = 3 | 1.1e-2 | 3.4e-4 | 2.4e-3 | 1,140 |
-| CVaR-QAOA p = 3 | 1.1e-2 | 7.6e-4 | 7.9e-3 | 1,140 |
-| warm-start QAOA p = 1 | 2.4e-3 | 7.5e-5 | 3.9e-4 | 380 |
-| FALQON 30 layers | 1.9e-3 | 6.0e-5 | 4.1e-4 | 11,400 |
-| RQAOA (one answer) | 0 (within 1 %) | 0 (within 1 %) | 1 | 380 |
-| XY-QAOA p = 2, k = 6, with penalty | n/a | 0 in 200,000 shots | 0 | 920 |
-| uniform random over 6-cell plans | n/a | 2.6e-5 | 2.6e-5 | 0 |
+**Per-shot probabilities.** P_opt = a sample is exactly the best plan within budget. P_near =
+within budget and within 1 % of the best H. On small and medium only the optimum lies within 1 % of
+H, so **P_near = P_opt there** and one column is enough (rule fixed 2026-12-01, see section 5).
+Small: mean of 3 seeds. Medium: seed 0. Large: median over the 7 Fog-of-War chunks of 20 cells that
+change the plan (section 3d), not the whole map. Budget for gate-based solvers on small and medium:
+price `mu cost/B` (mu = 1 small, 1.58 medium in the benchmark's half units). [measured]
 
-Reading: no quantum method beats the classical SA that enforces the budget. BF-DCQO's last
-iteration concentrates 85 % (medium) on plans within 1 % of the optimum, but almost never on the
-optimum itself: the penalty QUBO's own optimum is a different plan (duality gap below). The XY rows
-in `cmp_medium_0.csv` used k = 3, 4, 5 and cannot contain the k = 6 optimum. `xy_k6_medium.py`
+| method | small P_opt | medium P_opt | large chunks P_opt | large chunks P_near | two-qubit gates (medium) |
+|---|---|---|---|---|---|
+| uniform random | 2.4e-4 | 9.5e-7 | 9.5e-7 | 1.9e-6 | 0 |
+| **SA, budget as hard constraint** (classical baseline) | **5.4e-2** | **9.0e-3** | 2.2e-3 | **4.5e-3** | 0 |
+| SA on the same penalty QUBO | 0 | 0 | 0 | 0 | 0 |
+| Ket SA, tuned (56 runs) | 0 | 0 | 0 | 0 | 0 |
+| BF-DCQO, 10 iterations pooled | 1.1e-3 | 5.3e-4 | **2.6e-3** | 2.6e-3 | 1,520 |
+| BF-DCQO, last iteration only | 6.9e-7 | 7.0e-7 | 3.3e-5 | 3.3e-5 | 1,520 |
+| BF-DCQO project (warm start) | not run | not run | 1.3e-4 | 1.3e-4 | |
+| null model (project loop, no circuit) | not run | not run | 3.8e-4 | 5.8e-4 | 0 |
+| digitized annealing, 50 steps | 6.5e-4 | 2.5e-4 | 1.9e-3 | 1.9e-3 | 19,000 |
+| QAOA p = 3 | 1.1e-2 | 3.4e-4 | 1.0e-3 | 1.6e-3 | 1,140 |
+| CVaR-QAOA p = 3 | 1.1e-2 | 7.6e-4 | 1.1e-3 | 1.8e-3 | 1,140 |
+| warm-start QAOA p = 1 | 2.4e-3 | 7.5e-5 | 1.5e-4 | 3.0e-4 | 380 |
+| FALQON 30 layers | 1.9e-3 | 6.0e-5 | 1.4e-4 | 3.7e-4 | 11,400 |
+| RQAOA (one answer) | 0 | 0 | 0 | 0 | 380 |
+| XY-QAOA p = 2, with penalty (k = 6 medium, k = k_opt large) | n/a | 0 in 200,000 shots | 6.0e-5 | 9.0e-5 | 920 |
+| uniform random over plans with that cell count | n/a | 2.6e-5 | 7.9e-6 | 1.6e-5 | 0 |
+
+Reading: on small and medium, SA with the budget enforced finds the optimum far more often than any
+quantum method. On large chunks the pooled BF-DCQO has a slightly higher median P_opt (2.6e-3
+against 2.2e-3) and a lower median P_near (2.6e-3 against 4.5e-3); SA there is 30 sweeps, not tuned,
+and costs microseconds per sample. The last BF-DCQO iteration almost never hits the optimum. The XY
+rows in `cmp_medium_0.csv` used k = 3, 4, 5 and cannot contain the k = 6 optimum. `xy_k6_medium.py`
 fills that gap: at k = 6, XY-QAOA returns a plan within budget in only 1-2 of 100,000 shots (with
 or without the penalty), ten times worse than drawing 6-cell plans uniformly (2.6 per 10,000), and
 never the optimum. Fixing the cell count does not encode the budget: only 10 of the 38,760
@@ -155,8 +189,8 @@ Results [measured, OLP, 2 threads per job]:
   9.3 / 39.2 s, QLM 0.84 / 5.6 / 18.9 / 73.8 s, Qiskit Aer 0.13 / 0.46 / 4.8 / 23.1 s. Lowest
   fidelity vs Ket 0.9999997.
 - Small and medium (mean of 3 seeds, per shot): SA P(opt) 5.4e-2 / 7.9e-3; BF-DCQO 1.05e-3 on all
-  three backends (small), 3.9e-4 Ket and 3.2e-4 QLM and Qiskit (medium); medium P(within 1 %)
-  0.12, P(within budget) 0.36. QLM and Qiskit agree exactly; Ket differs on two medium seeds
+  three backends (small), 3.9e-4 Ket and 3.2e-4 QLM and Qiskit (medium); P(within 1 %) equals
+  P(opt); medium P(within budget) 0.36. QLM and Qiskit agree exactly; Ket differs on two medium seeds
   (floating-point differences change the random draws). The best sample was the optimum every time.
 - Large, Fog of War with toolkit BF-DCQO chunks (6 x 4000 shots, cold start): run 0 H = -1.794
   (Qiskit, 1295 s), -1.807 (Ket, 1435 s), -1.794 (QLM, 3794 s); run 1 H = -1.697 (Qiskit, 820 s),
@@ -201,9 +235,8 @@ Reading:
   annealing on one). Toolkit BF-DCQO pooled has the highest median P(optimum) of all methods
   (2.6e-3 vs SA 2.2e-3) and the best median of the quantum methods on both metrics, but no single
   method wins every chunk. SA here is 30 sweeps, not tuned, and an SA sample costs microseconds.
-- The medium result "last iteration puts 85 % of shots within 1 %" does not carry over: on large
-  chunks the last iteration concentrates on a non-optimal plan (median 3e-5), except on the one
-  easy chunk (0.92). The pooled 10 iterations are what work.
+- On large chunks the last BF-DCQO iteration concentrates on a non-optimal plan (median 3e-5),
+  except on the one easy chunk (0.92). The pooled 10 iterations are what work.
 - The project BF-DCQO (the one inside the large Fog-of-War runs) is worse per shot than its own
   null model (median 1.3e-4 vs 5.8e-4) and returns no near-optimal shot on 3 of 7 chunks. Its large
   H (section 3b) comes from keeping the warm-start plan and the chunk loop, not from its samples.
@@ -213,6 +246,68 @@ Reading:
   minimum); the unbalanced penalty's minimum is the optimum on 0 of 8. The budget encoding is
   still the bottleneck.
 - FALQON needed 7.5 h per chunk under the parallel load and is the weakest quantum method but one.
+
+## 3e. Eigenstates of the cost Hamiltonian, small and medium (2026-12-01) [measured]
+
+The Hamiltonian is diagonal, so its eigenstates are the plans (bit strings, leftmost = first free
+cell = qubit 0) and its eigenvalues are their H including the price MU c.x / B.
+
+| | small | medium |
+|---|---|---|
+| MU | 2.0 | 3.1698 |
+| ground state | 1.71415 | 2.14469 |
+| gap to the second state | 0.0080 | 0.0070 |
+| highest | 8.644 | 21.79 |
+| budget-constrained optimum | 2.12856, 82 states below | 2.54415, 220 states below |
+
+The ground state is **not** the optimal plan (duality gap, section 3). The lowest states and the
+optimum are in `results/eigen_spectrum.csv`, written by `scripts/eigen_spectrum.py` (needs the
+`conserv` package and the `meta.json` files, which are not in this repository). The full spectrum
+is not written, because the organisers' data was kept out due to privacy concerns. Large (200
+cells) cannot be enumerated.
+
+    python -I scripts/eigen_spectrum.py <conserv_parent> <data>
+
+## 3f. Large lattice: all whole-map results (2026-12-01) [measured]
+
+200 free cells, beta = gamma = 0.05, area capped. H of the final plan, lower is better. All rows
+except the whole-map SA are the Fog-of-War loop with the named chunk solver.
+
+| solver | runs | H mean | best | worst | cells | budget used | seconds per run | file |
+|---|---|---|---|---|---|---|---|---|
+| SA on the whole map, budget enforced | 5 | -1.860 | **-1.888** | -1.777 | 18-19 | 99.1-100 % | 3 | `large_benchmark.csv` |
+| exact chunks (reference, deterministic) | 1 | -1.874 | -1.874 | -1.874 | 18 | 99.1 % | 26 | `large_benchmark.csv` |
+| null model (no circuit) | 5 | -1.830 | -1.874 | -1.773 | 18 | 99.1-99.9 % | 4 | `large_benchmark.csv` |
+| BF-DCQO project | 5 | -1.819 | -1.874 | -1.773 | 18 | 99.1-99.9 % | 448 | `large_benchmark.csv` |
+| BF-DCQO toolkit (Ket, Qiskit, QLM; OLP) | 6 | -1.749 | -1.807 | -1.697 | 18 | 98.9-99.8 % | 820-4,344 | `olp_large.csv` |
+| Ket SA, tuned, 14 runs per chunk | 2 | -1.449 | -1.449 | -1.449 | 17 | 91.8 % | 872-963 | `ket_sa_large_fow.csv` |
+
+Notes:
+- The 6 toolkit runs are 2 per backend; Qiskit and QLM give identical plans, so they are not 6
+  independent runs.
+- Ket SA gave the same plan in both runs: 17 cells, forest 59 %, flooded forest 90 %, wetland 92 %,
+  grassland 110 % of target, no isolated block.
+- A later single run of BF-DCQO project (`results/selected_plans.csv`) gave -1.716, below the worst
+  of the five above. Not reproducible (Ket's sampler is unseeded); cause not investigated.
+- The cells of one plan each for exact chunks, Ket SA and BF-DCQO project are in
+  `results/selected_cells.csv`. The global SA plan is not saved.
+
+**Ket SA per chunk** (`ket_sa_large_chunks.csv`, 56 runs per chunk, price encoding). Rows 0-5 and 7
+change the plan; row 8 is already converged.
+
+| chunk row | 0 | 1 | 2 | 3 | 4 | 5 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| price mu | 2.66 | 0.32 | 2.15 | 1.82 | 1.42 | 1.51 | 1.52 | 1.36 |
+| P(optimum) | 0 | 0.018 | 0 | 0 | 0 | 0 | 0 | 0 |
+| P(within 1 %) | 0 | 0.91 | 0 | 0 | 0 | 0 | 0 | 0 |
+| P(within budget) | 1.00 | 0.96 | 1.00 | 0.98 | 1.00 | 1.00 | 0.98 | 1.00 |
+
+With 56 runs, probabilities below about 0.02 show as 0. The per-shot comparison of the other methods
+on the same chunks is in section 3d.
+
+[derived, not tested] The unbalanced penalty used by both BF-DCQO chunk solvers
+(`-l1 g + l2 g^2`, `g` = unspent budget in mean cell costs, `l1/l2` = 9) is lowest at `g = 4.5`, so
+it favours leaving budget unspent. Final plans still spend about 99 % through the fill pass.
 
 ## 4. Two BF-DCQO implementations exist
 
@@ -247,6 +342,14 @@ and `large/meta.json` were already committed on `feat/fog-of-war-bf-dcqo`; this 
 touch them. To reproduce, copy `small/meta.json` and `medium/meta.json` from
 `challenge_4_habitat_protection/data/amazon/` into `data/amazon/` and run `src/prepare_data.py`
 on each instance.
+
+Fixed 2026-12-01: small, medium and the size sweep took "within 1 %" of the benchmark energy
+`(H - 4)/2` instead of H (tolerance 0.039 small, 0.046 medium in H). The rule is now 1 % of H
+(`near_mask` in `scripts/ch4_bfdcqo_bench.py`); under it only the optimum counts, so P_near = P_opt.
+Stored CSVs were corrected by `scripts/recompute_near.py` (checked by enumeration, no solver
+rerun). The `.log` files keep the old values. Earlier statements that BF-DCQO or Ket SA put 13-85 %
+or 77-100 % of samples within 1 % are withdrawn. `olp_solve.csv` `last_iter_p_near` is now blank.
+Large-chunk figures already used 1 % of H and are unchanged.
 
 Work not started:
 - Greedy, SA, D-Wave QPU and hybrid CQM baselines (README lists files that do not exist yet).

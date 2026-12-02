@@ -1,6 +1,6 @@
 tier,chunk_row,seed,solver,encoding,A_or_mu,qubits,steps,T0,runs,p_opt,p_near,p_feas,sec_per_run,wall_seconds
-small,,0,"Ket SA [lagrange, default]",lagrange,1.0,12,1146,1000.0,56,0.0,0.9107142857142857,0.9107142857142857,1.89,11.2
-small,,0,"Ket SA [lagrange, tuned, 20 sweeps]",lagrange,1.0,12,240,1.104115,56,0.0,0.6428571428571429,0.6607142857142857,0.4,5.2
-small,,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.0,12,1200,1.104115,56,0.0,1.0,1.0,1.95,11.4
-small,,0,"Ket SA [slack, tuned, 100 sweeps]",slack,1584.893192,22,2200,4407.580842,56,0.0,0.017857142857142856,0.9285714285714286,11.22,49.6
+small,,0,"Ket SA [lagrange, default]",lagrange,1.0,12,1146,1000.0,56,0.0,0.0,0.9107142857142857,1.89,11.2
+small,,0,"Ket SA [lagrange, tuned, 20 sweeps]",lagrange,1.0,12,240,1.104115,56,0.0,0.0,0.6607142857142857,0.4,5.2
+small,,0,"Ket SA [lagrange, tuned, 100 sweeps]",lagrange,1.0,12,1200,1.104115,56,0.0,0.0,1.0,1.95,11.4
+small,,0,"Ket SA [slack, tuned, 100 sweeps]",slack,1584.893192,22,2200,4407.580842,56,0.0,0.0,0.9285714285714286,11.22,49.6
 small,,0,"Ket SA [slack, tuned, 300 sweeps]",slack,1584.893192,22,6600,4407.580842,56,0.07142857142857142,0.07142857142857142,0.9107142857142857,32.68,134.8

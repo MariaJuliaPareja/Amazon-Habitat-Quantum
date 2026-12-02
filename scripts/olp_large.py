@@ -29,18 +29,22 @@ from qhack import bfdcqo as _bf  # noqa: E402
 from qhack.qubo import QUBO  # noqa: E402
 from qhack.qubo.model import bits_from_int  # noqa: E402
 
+import config as C  # noqa: E402
 import fog_of_war_demo as F  # noqa: E402
 from bf_dcqo import budget_penalty, chunk_problem  # noqa: E402
 from prepare_data import load_cells  # noqa: E402
 
-N_ITER, SHOTS = 6, 4000
+N_ITER, SHOTS = C.BF_TOOLKIT_FOW["n_iter"], C.BF_TOOLKIT_FOW["shots"]
+TK = C.BF_TOOLKIT
 
 
 def chunk_qubo(S, lin, cost, B):
     """x^T S x + lin.x + unbalanced budget penalty, as a toolkit QUBO (x_i^2 = x_i)."""
     S = (S + S.T) / 2
     obj_scale = max(np.abs(S).max(), np.abs(lin).max(), 1e-12)
-    Sp, lp = budget_penalty(cost, B, 0.9 * obj_scale, 0.1 * obj_scale, max(cost.mean(), 1e-12))
+    pen = C.BF_PROJECT_PENALTY
+    Sp, lp = budget_penalty(cost, B, pen["l1"] * obj_scale, pen["l2"] * obj_scale,
+                            max(cost.mean(), 1e-12))
     M, v = S + Sp, lin + lp
     k = len(lin)
     q = QUBO(k)
@@ -68,7 +72,8 @@ def make_solver(fw, backend, run):
             ks, cs = np.unique(draws, return_counts=True)
             return {int(a): int(c) for a, c in zip(ks, cs, strict=True)}
 
-        r = _bf.bf_loop(q, sample, N_ITER, 0.02, 5.0, True, run * 1000 + next(calls), None)
+        r = _bf.bf_loop(q, sample, N_ITER, TK["cvar_alpha"], TK["kappa"], TK["signed_final"],
+                        run * 1000 + next(calls), None)
         best_x = np.asarray(x0, bool)
         best_E = float(best_x @ S @ best_x + lin @ best_x) if cost @ best_x <= B + 1e-6 else np.inf
         for key in {key for c in r.all_counts for key in c}:

@@ -1,0 +1,8 @@
+tier,plan,cells,budget_used,mean_target_coverage,links,cov_forest,cov_flooded_forest,cov_wetland,cov_grassland
+small,ours: constrained optimum of our model,4,0.9952,0.8358,8,0.7812,0.7707,0.7912,1.0
+small,alternative: constrained optimum of its E0,4,0.9952,0.8358,8,0.7812,0.7707,0.7912,1.0
+small,"alternative: QUBO minimum, K = 3",4,0.9952,0.8358,8,0.7812,0.7707,0.7912,1.0
+medium,ours: constrained optimum of our model,6,0.9928,0.8849,14,0.671,0.8871,0.9817,1.0
+medium,alternative: constrained optimum of its E0,6,0.9928,0.8849,14,0.671,0.8871,0.9817,1.0
+medium,"alternative: QUBO minimum, K = 3",6,0.9991,0.8333,14,0.7211,0.866,0.7461,1.0
+medium,"alternative: QUBO minimum, K = 5",5,0.9352,0.8226,11,0.7322,1.0,0.7329,0.8253
