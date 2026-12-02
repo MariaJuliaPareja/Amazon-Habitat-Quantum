@@ -3,7 +3,6 @@ small,enumeration,exact optimum,4,798;799;801;804,0.138198,,0.9952,True,True
 small,enumeration,priced-QUBO minimum (mu=2),3,799;801;811,0.146153,,0.784,True,True
 small,solucao_facil.json,cpsat,4,798;799;801;804,0.138198,0.138198,0.9952,True,True
 small,solucao_facil.json,simulated_annealing,3,799;801;811,0.146153,0.146153,0.784,True,True
-small,solucao_facil_qpu.json,D-Wave QPU,3,799;801;811,0.146153,0.146153,0.784,True,True
 small,selected_plans.csv,exact optimum,4,798;799;801;804,0.138198,0.1382,0.9952,True,True
 small,selected_plans.csv,"Ket SA, best of 56 runs",3,799;801;811,0.146153,0.14615,0.784,True,True
 small,selected_plans.csv,"BF-DCQO toolkit, best of 10000 shots",4,798;799;801;804,0.138198,0.1382,0.9952,True,True
@@ -11,7 +10,6 @@ medium,enumeration,exact optimum,6,21;23;798;799;800;801,-0.602817,,0.9928,True,
 medium,enumeration,priced-QUBO minimum (mu=3.17),5,798;799;800;801;804,-0.56568,,0.8551,True,True
 medium,solucao_medio.json,cpsat,6,21;23;798;799;800;801,-0.602817,-0.602817,0.9928,True,True
 medium,solucao_medio.json,simulated_annealing,5,798;799;800;801;803,-0.589071,-0.589071,0.8647,True,True
-medium,solucao_medio_qpu.json,D-Wave QPU,5,798;799;800;801;803,-0.589071,-0.589071,0.8647,True,True
 medium,selected_plans.csv,exact optimum,6,21;23;798;799;800;801,-0.602817,-0.60282,0.9928,True,True
 medium,selected_plans.csv,"Ket SA, best of 56 runs",5,798;799;800;801;803,-0.589071,-0.58907,0.8647,True,True
 medium,selected_plans.csv,"BF-DCQO toolkit, best of 10000 shots",6,21;23;798;799;800;801,-0.602817,-0.60282,0.9928,True,True

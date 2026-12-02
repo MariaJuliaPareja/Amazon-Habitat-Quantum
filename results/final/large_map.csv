@@ -19,7 +19,5 @@ BF-DCQO,"Fog of War, earlier runs [ket]",0.0,-1.80735,4.274,0.9891,1435.1,31 chu
 BF-DCQO,"Fog of War, earlier runs [qlm]",0.0,-1.79405,4.979,0.997,3793.6,40 chunks
 BF-DCQO,"Fog of War, earlier runs [ket]",1.0,-1.70432,9.731,0.9988,1631.5,36 chunks
 BF-DCQO,"Fog of War, earlier runs [qlm]",1.0,-1.69708,10.115,0.9975,4343.8,42 chunks
-QA,whole map on Pegasus P16 (embedding only),,,,,,does not embed (largest clique 180)
-QA,whole map on Zephyr Z12 (embedding only),,,,,,does not embed (largest clique 184)
-QA,whole map on Zephyr Z15 (embedding only),,,,,,"embeds: 2800 physical qubits, chains up to 14"
+QA,whole map,,,,,,not run: 200-qubit annealing state not simulable; no QA hardware
 QAOA,whole map,,,,,,not run: 200 qubits; a statevector needs 16 x 2^200 bytes

@@ -4,8 +4,8 @@ Only the four methods of the final comparison (src/config.py section 3b). Source
   SA       results/final/sa_pershot.csv, results/final/sa_whole_map.csv (scripts/sa_dwave.py;
            whole map with three budget encodings: price at the config MU, the BF-DCQO chunk
            penalty, and the penalty tuned on the whole map)
-  QA       D-Wave QPU: the teammates' solucao_*_qpu.json (summaries, re-scored by
-           scripts/unified_score.py); digitized annealing K = 50: results/cmp_*, large_cmp_*
+  QA       digitized quantum annealing K = 50, simulated (results/cmp_*, large_cmp_*); no QA
+           hardware is available to us, so no QPU results are used
   QAOA     "CVaR-QAOA p=3" rows of results/cmp_* and large_cmp_* (scripts/quantum_compare.py,
            scripts/large_compare.py)
   BF-DCQO  "BF-DCQO (10 iterations)" rows of the same files; Fog of War on the whole map:
@@ -13,9 +13,9 @@ Only the four methods of the final comparison (src/config.py section 3b). Source
 Aggregation: small = mean over seeds 0-2, medium = seed 0 (SA: mean of 3 seeds), large chunks =
 median over the 7 chunks that change the plan. samples_to_99 = ln(0.01) / ln(1 - p_opt), the
 number of samples for a 99 % chance of drawing the optimum at least once.
-Outputs: results/final/summary.csv, results/final/large_map.csv, results/final/qa_qpu.csv
+Outputs: results/final/summary.csv, results/final/large_map.csv
 
-usage: python -I scripts/final_tables.py [<folder with solucao_*_qpu.json>]
+usage: python -I scripts/final_tables.py
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ def pershot_frames():
     return {"small": small, "medium": medium, "large chunks": large}
 
 
-def summary(team_dir: Path, info: dict):
+def summary(info: dict):
     frames = pershot_frames()
     rows = []
     sa = pd.read_csv(OUT / "sa_pershot.csv")
@@ -91,25 +91,6 @@ def summary(team_dir: Path, info: dict):
                              best_H_gap=0.0 if agg.p_opt > 0 else None,
                              circuit_evals=agg.circuit_evals,
                              two_qubit_gates=agg.cnot_per_circuit, seconds=agg.seconds))
-    # D-Wave QPU (teammates): one run of 1000 reads per instance, summaries only
-    qpu = []
-    for inst, name in (("small", "solucao_facil_qpu"), ("medium", "solucao_medio_qpu")):
-        p = team_dir / f"{name}.json"
-        if not p.exists():
-            continue
-        q = json.loads(p.read_text())
-        gap = q["objective_pure"] - info[inst]["opt_H"]
-        qpu.append(dict(instance=inst, reads=q["num_reads"],
-                        annealing_time_us=q["annealing_time_us"],
-                        wall_seconds=q["wall_seconds"], p_feas=q["feasible_fraction"],
-                        p_opt=q["p_opt_sampled"], best_feasible_H=q["objective_pure"],
-                        gap_to_opt=gap, cells=";".join(map(str, q["selected_cells"]))))
-        rows.append(dict(family="QA", variant="D-Wave QPU, 1000 reads, 50 us", instance=inst,
-                         p_opt=q["p_opt_sampled"], p_near=None, p_feas=q["feasible_fraction"],
-                         best_H_gap=gap, circuit_evals=1, two_qubit_gates=None,
-                         seconds=q["wall_seconds"]))
-    if qpu:
-        pd.DataFrame(qpu).to_csv(OUT / "qa_qpu.csv", index=False)
     df = pd.DataFrame(rows)
     df["samples_to_99"] = df.p_opt.map(to99)
     order = {"SA": 0, "QA": 1, "QAOA": 2, "BF-DCQO": 3}
@@ -141,13 +122,9 @@ def large_map(info):
                   run=r.run, H=r.H, gap_pct=round(100 * (r.H - H_star) / abs(H_star), 3),
                   budget_used=r.budget_used, seconds=r.seconds, note=f"{r.chunks} chunks")
              for r in olp.itertuples()]
-    emb = pd.read_csv(OUT / "qa_embedding.csv")
-    for r in emb[emb.instance == "large (whole map)"].itertuples():
-        rows.append(dict(family="QA", variant=f"whole map on {r.hardware} (embedding only)",
-                         run=None, H=None, gap_pct=None, budget_used=None, seconds=None,
-                         note=(f"embeds: {r.physical_qubits:.0f} physical qubits, chains up to "
-                               f"{r.max_chain:.0f}" if r.embeds else
-                               f"does not embed (largest clique {r.largest_clique})")))
+    rows.append(dict(family="QA", variant="whole map", run=None, H=None, gap_pct=None,
+                     budget_used=None, seconds=None,
+                     note="not run: 200-qubit annealing state not simulable; no QA hardware"))
     rows.append(dict(family="QAOA", variant="whole map", run=None, H=None, gap_pct=None,
                      budget_used=None, seconds=None,
                      note="not run: 200 qubits; a statevector needs 16 x 2^200 bytes"))
@@ -156,9 +133,8 @@ def large_map(info):
 
 
 def main():
-    team_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "Downloads"
     info = json.loads((OUT / "instances.json").read_text())
-    s = summary(team_dir, info)
+    s = summary(info)
     lm = large_map(info)
     with pd.option_context("display.width", 200, "display.max_columns", 20):
         print(s.drop(columns=["variant"]).to_string(index=False, float_format=lambda v: f"{v:.3g}"))

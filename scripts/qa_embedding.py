@@ -6,7 +6,7 @@ D-Wave hardware graphs: Pegasus P16 (5,640 qubits, the Advantage topology) and Z
 with t = 4 (4,800 / 7,440 qubits, the Advantage2 topology). Real chips have missing qubits and
 may be smaller, so a successful embedding here is necessary, not sufficient [assumed].
 No QPU access or token is used.
-Output: results/final/qa_embedding.csv
+Output: results/side/qa_embedding.csv
 
 usage: python -I scripts/qa_embedding.py
 """
@@ -39,7 +39,7 @@ for gname, g in GRAPHS.items():
                          physical_qubits=sum(chains) if ok else None,
                          max_chain=max(chains) if ok else None))
         print(rows[-1], flush=True)
-out = ROOT / "results/final/qa_embedding.csv"
+out = ROOT / "results/side/qa_embedding.csv"
 with open(out, "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0]))
     w.writeheader()
