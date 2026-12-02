@@ -6,7 +6,7 @@ Updated 2026-12-01 by Kevin (branch `kevin`). Tags: [measured] from a script or 
 The organisers' data used for this update (official `meta.json` for small and medium, and
 `data/processed/`) was kept out of the repository due to privacy concerns (see section 5).
 
-## Final comparison (2026-12-02, branch `unified`)
+## Final comparison (2026-12-02, local branch `unified`, pushed as `unification`)
 
 Branch `unified` = `kevin` + `origin/feat/visualizer` (viewer, certified MILP optimum of the large
 map, `src/classical_benchmarks.py`). The final outputs use **four methods only** (Kevin, 2 Dec):
@@ -44,10 +44,17 @@ Results [measured]; files in `results/final/`, figures in `figures/final/`:
   hardware to come). They are kept in `results/side/` (`qa_qpu_teammates.csv`,
   `qa_embedding.csv`) and indexed in `results/final/OTHER_METHODS.md`.
 - Backends: BF-DCQO on Ket, Qiskit Aer and myQLM give the same states (fidelity >= 0.9999997);
-  Qiskit Aer is fastest. QAOA (120 evaluations, 200,000 final shots) on Ket and Qiskit Aer
-  (`backend_qaoa.csv`): small 10.5 s vs 5.6 s, P(opt) 0.0109 vs 0.0107, TVD 0.034; medium
-  304.5 s vs 1867.2 s, P(opt) 7.6e-4 vs 8.1e-4, TVD 0.167. The COBYLA path differs between
-  simulators. Laptop wall times with other jobs running at the same time: indicative only.
+  Qiskit Aer is fastest. QAOA (120 evaluations, 200,000 final shots), clean rerun on the laptop
+  with nothing else running (`backend_qaoa.csv`): small Ket 6.5 s vs the toolkit's Qiskit path
+  4.2 s, P(opt) 0.0109 vs 0.0107, TVD 0.034; medium 203.9 s vs 1713.9 s, P(opt) 7.6e-4 vs
+  8.1e-4, TVD 0.167. The COBYLA path differs between simulators. Why Ket wins QAOA
+  (`backend_qaoa_eval.csv`, `scripts/backend_qaoa_eval.py`): qhack's Qiskit `run_qaoa` trains
+  with `qiskit.quantum_info.Statevector` (Qiskit's reference simulator) and uses Aer only for
+  the final sampling. One training evaluation at 20 qubits: Ket 1.49 s, quantum_info 13.2 s,
+  Aer 0.64 s (states agree, fidelity 1.0). So the lead is our toolkit's, not Ket's; with Aer in
+  the loop Qiskit would be about 2.3x faster than Ket [derived].
+- Duality gap is exact: on small and medium no price mu >= 0 makes the optimum within budget the
+  minimum of the priced QUBO (`scripts/duality_check.py`, every plan enumerated) [derived].
 
 Fixed overnight: (1) the large-map SA H = +1.15 of the teammates' run comes from MU = 6.94 (too
 high: the plan spends 29 % of B); (2) dwave-samplers with `seed=0` returned 1000 identical reads
@@ -65,7 +72,9 @@ as arguments where shown):
 python -I scripts/unified_score.py
 python -I scripts/sa_dwave.py
 python -I scripts/fow_bfdcqo.py <seed> [qiskit|ket|qlm]
-python -I scripts/backend_qaoa.py <conserv_parent> <data>
+python -I scripts/backend_qaoa.py <conserv_parent> <data> [small,medium]
+python -I scripts/backend_qaoa_eval.py <conserv_parent> <data>
+python -I scripts/duality_check.py <conserv_parent> <data>
 python -I scripts/final_tables.py
 python -I figures/final_figures.py
 python scripts/make_manifest.py; python -m http.server  # then open /viewer/

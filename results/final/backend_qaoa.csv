@@ -1,5 +1,5 @@
 tier,n,backend,method,seed,circuit_evals,seconds,p_opt,p_feas,tvd_vs_ket
-small,12,ket,"QAOA (CVaR, p=3)",0,120,10.5,0.010895,0.27992,
-small,12,qiskit,"QAOA (CVaR, p=3)",0,120,5.6,0.010655,0.28031,0.03395
-medium,20,ket,"QAOA (CVaR, p=3)",0,120,304.5,0.000755,0.66648,
-medium,20,qiskit,"QAOA (CVaR, p=3)",0,120,1867.2,0.00081,0.6614150000000001,0.16708
+small,12,ket,"QAOA (CVaR, p=3)",0,120,6.5,0.010895,0.27992,
+small,12,qiskit,"QAOA (CVaR, p=3)",0,120,4.2,0.010655,0.28031,0.03395
+medium,20,ket,"QAOA (CVaR, p=3)",0,120,203.9,0.000755,0.66648,
+medium,20,qiskit,"QAOA (CVaR, p=3)",0,120,1713.9,0.00081,0.6614150000000001,0.16708
