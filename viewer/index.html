@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fog of war — habitat selection</title>
+<title>Fog of war habitat selection</title>
 <style>
   :root {
     --ink: #1F2328;
@@ -220,6 +220,12 @@
   .bmiss { color: var(--muted); font-size: 18px; margin: 10px 0 0; }
   .bcaption { color: var(--ink); font-size: 15px; line-height: 1.4; margin: 8px 0 0; max-width: 78em; }
   .bnote { color: var(--muted); font-size: 14px; line-height: 1.4; margin: 6px 0 0; }
+  table.fair { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.fair th, table.fair td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+  table.fair th:first-child, table.fair td:first-child { text-align: left; }
+  table.fair th { font-size: 13px; font-weight: 700; color: var(--muted); }
+  table.fair td { font-size: 16px; }
+  table.fair tr.ref td { background: #F4F1EA; }
   .bchart { width: 100%; height: auto; display: block; }
   #bench-run { min-height: 36px; margin-left: 6px; }
   #data-strip {
@@ -379,15 +385,21 @@ const HABS = [
 const SVGNS = "http://www.w3.org/2000/svg";
 const num1 = new Intl.NumberFormat("en-GB", {minimumFractionDigits: 1, maximumFractionDigits: 1});
 function emptySources() {
-  return {classical: null, classicalName: "", benchmark: [], cmp: [], chunks: null, chunksName: "", md: null, mdName: ""};
+  return {classical: null, classicalName: "", benchmark: [], cmp: [], instance: [], chunks: null, chunksName: "", md: null, mdName: "", plans: null, planCells: null};
 }
 const EXPECTED = [
   "classical_large.json",
   "fow_exact_0.json",
   "fow_null_0.json",
   "fow_bfdcqo_0.json",
+  "selected_plans.csv",
+  "selected_cells.csv",
   "large_benchmark.csv",
   "large_chunks.csv",
+  "cmp_small_0.csv",
+  "cmp_small_1.csv",
+  "cmp_small_2.csv",
+  "cmp_medium_0.csv",
   "LARGE_COMPARE.md",
 ];
 const state = {
@@ -413,7 +425,8 @@ function solverKey(s) { return s == null ? "null" : String(s); }
 function solverLabel(s) {
   const k = solverKey(s);
   if (k === "exact") return "exact";
-  if (k === "bfdcqo") return "BF-DCQO";
+  if (k === "bfdcqo" || k === "bfdcqo-plan") return "BF-DCQO";
+  if (k === "ket-sa") return "Ket SA";
   if (k === "null") return "null model";
   return k;
 }
@@ -421,6 +434,8 @@ function solverNote(s) {
   const k = solverKey(s);
   if (k === "exact") return "exact chunk solve (classical brute force), not quantum";
   if (k === "bfdcqo") return "BF-DCQO chunk solve";
+  if (k === "bfdcqo-plan") return "quantum chunk solve: one BF-DCQO plan on the Ket simulator, not a QPU. Not the best of the five benchmark runs.";
+  if (k === "ket-sa") return "Ket simulated annealing (classical), Lagrange price. Not a quantum circuit.";
   if (k === "null") return "null model: each chunk is left unchanged";
   return "";
 }
@@ -713,10 +728,10 @@ function audit(run) {
   if (!last) return [];
   const bad = [];
   const spent = spentOf(run, last.selected);
-  if (Math.abs(spent - last.budget_spent) > 0.2) bad.push("budget");
+  if (last.budget_spent != null && Math.abs(spent - last.budget_spent) > 0.2) bad.push("budget");
   const conn = connectivity(run, last.selected);
-  if (conn.isolated !== last.isolated_blocks) bad.push(`isolated blocks ${conn.isolated} vs file ${last.isolated_blocks}`);
-  if (conn.touching !== last.blocks_touching_reserve) bad.push(`reserve blocks ${conn.touching} vs file ${last.blocks_touching_reserve}`);
+  if (last.isolated_blocks != null && conn.isolated !== last.isolated_blocks) bad.push(`isolated blocks ${conn.isolated} vs file ${last.isolated_blocks}`);
+  if (last.blocks_touching_reserve != null && conn.touching !== last.blocks_touching_reserve) bad.push(`reserve blocks ${conn.touching} vs file ${last.blocks_touching_reserve}`);
   const cov = coverageOf(run, last.selected);
   for (const h of HABS) {
     const e = last.coverage && last.coverage[h.id];
@@ -1531,7 +1546,7 @@ async function exportGIF() {
 
 function benchHasAny() {
   const s = state.sources;
-  return !!(s.classical || s.benchmark.length || s.cmp.length || s.chunks || s.md);
+  return !!(s.classical || s.benchmark.length || s.cmp.length || (s.instance && s.instance.length) || s.chunks || s.md);
 }
 function asBool(v) {
   const s = String(v).trim().toLowerCase();
@@ -2075,12 +2090,84 @@ function habitatSVG() {
   const aria = ids.map((h) => h.label).join(", ");
   return {svg: `<svg class="bchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Habitat targets, certified plan against the loaded run. ${esc(aria)}">${patternDefs()}${body}</svg>`, caption: caps.join(" ")};
 }
+const FAIR_METHODS = [
+  ["SA restarts (same QUBO)", "SA, same QUBO", "ref"],
+  ["SA restarts (hard budget)", "SA, hard budget", "ref"],
+  ["digitized annealing K=50", "QA, digitized annealing", ""],
+  ["CVaR-QAOA p=3", "QAOA, CVaR p = 3", ""],
+  ["BF-DCQO (10 iterations)", "BF-DCQO", ""],
+  ["uniform random", "uniform random", "ref"],
+];
+function meanFinite(xs) {
+  const a = xs.filter((x) => Number.isFinite(x));
+  if (!a.length) return null;
+  return a.reduce((p, q) => p + q, 0) / a.length;
+}
+function aggMethod(rows, solver, how) {
+  const rs = rows.filter((r) => r.solver === solver);
+  if (!rs.length) return null;
+  const opt = rs.map((r) => num(r.p_opt));
+  const feas = rs.map((r) => num(r.p_feas));
+  return {
+    p_opt: how === "median" ? median(opt) : meanFinite(opt),
+    p_feas: how === "median" ? median(feas) : meanFinite(feas),
+    cnot: median(rs.map((r) => num(r.cnot_per_circuit))),
+    evals: median(rs.map((r) => num(r.circuit_evals))),
+    seeds: [...new Set(rs.map((r) => String(r.seed)))],
+  };
+}
+function samplesFor99(p) {
+  if (p == null || !Number.isFinite(p)) return "not loaded";
+  if (p <= 0) return "never";
+  if (p >= 0.99) return "1";
+  const n = Math.ceil(Math.log(0.01) / Math.log(1 - p));
+  return n.toLocaleString("en-GB");
+}
+function fairPair(cell) {
+  if (!cell || cell.p_opt == null) return "not loaded";
+  const feas = cell.p_feas == null ? "—" : cell.p_feas.toFixed(3);
+  return sci(cell.p_opt) + " / " + feas;
+}
+function fairGates(cell) {
+  if (!cell) return "not loaded";
+  if (!(cell.cnot > 0) || !(cell.evals > 0)) return "—";
+  return Math.round(cell.cnot).toLocaleString("en-GB") + " × " + Math.round(cell.evals).toLocaleString("en-GB");
+}
+function fairTable() {
+  const inst = state.sources.instance || [];
+  const small = inst.filter((r) => r.tier === "small");
+  const medium = inst.filter((r) => r.tier === "medium");
+  const large = state.sources.cmp.length ? focusShots(dedupeCmp(state.sources.cmp)).rows : [];
+  const rows = FAIR_METHODS.map(([solver, label, cls]) => ({
+    label, cls,
+    small: aggMethod(small, solver, "mean"),
+    medium: aggMethod(medium, solver, "mean"),
+    large: aggMethod(large, solver, "median"),
+  }));
+  const notes = [];
+  const smallSeeds = [...new Set(small.map((r) => String(r.seed)))];
+  const mediumSeeds = [...new Set(medium.map((r) => String(r.seed)))];
+  if (small.length) notes.push("Small is the mean of " + smallSeeds.length + " seed" + (smallSeeds.length === 1 ? "" : "s") + ".");
+  else notes.push("Small is not loaded (cmp_small_*.csv).");
+  if (medium.length) notes.push("Medium is seed " + mediumSeeds.join(", ") + ".");
+  else notes.push("Medium is not loaded (cmp_medium_0.csv).");
+  if (large.length) notes.push(focusShots(dedupeCmp(state.sources.cmp)).note);
+  else notes.push("The 20-cell parts are not loaded (large_cmp_*.csv).");
+  notes.push("P(opt) / P(budget). Samples for 99% uses the medium P(opt): draws until the chance of seeing the optimum at least once is 99%. Gate counts are two-qubit gates per circuit times circuits in that medium run. Hard-budget SA rejects moves that overspend; it is the classical bar, not a sample of the priced QUBO.");
+  return {rows, notes};
+}
+function fairTableHTML() {
+  const t = fairTable();
+  const body = t.rows.map((r) => `<tr class="${r.cls}"><td>${esc(r.label)}</td><td>${esc(fairPair(r.small))}</td><td>${esc(fairPair(r.medium))}</td><td>${esc(fairPair(r.large))}</td><td>${esc(samplesFor99(r.medium && r.medium.p_opt))}</td><td>${esc(fairGates(r.medium))}</td></tr>`).join("");
+  return `<table class="fair"><thead><tr><th>Method</th><th>Small, 12 cells<br>P(opt) / P(budget)</th><th>Medium, 20 cells<br>P(opt) / P(budget)</th><th>Large, 20-cell parts<br>P(opt) / P(budget)</th><th>Samples for 99%<br>(medium)</th><th>2-qubit gates × circuits<br>(medium)</th></tr></thead><tbody>${body}</tbody></table>` + t.notes.map((n) => `<p class="bnote">${esc(n)}</p>`).join("");
+}
 function sourceLine() {
   const s = state.sources;
   const bits = [];
   if (s.classicalName) bits.push(s.classicalName);
   if (s.benchmark.length) bits.push(`large benchmark table (${s.benchmark.length} rows)`);
-  if (s.cmp.length) bits.push(`comparison tables (${new Set(s.cmp.map((r) => r.file)).size} files)`);
+  if (s.instance && s.instance.length) bits.push(`small and medium tables (${new Set(s.instance.map((r) => r.file)).size} files)`);
+  if (s.cmp.length) bits.push(`large-chunk tables (${new Set(s.cmp.map((r) => r.file)).size} files)`);
   if (s.chunksName) bits.push(s.chunksName);
   if (s.mdName) bits.push(s.mdName);
   if (state.runs.length) bits.push(`${state.runs.length} fog-of-war export${state.runs.length > 1 ? "s" : ""}`);
@@ -2117,8 +2204,9 @@ function renderBench() {
   const runs = state.runs;
   const picker = runs.length ? `<label>Loaded run <select id="bench-run">${runs.map((r, i) => `<option value="${i}" ${i === state.active ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>` : "";
   root.innerHTML = `
-    <p id="claim">No quantum speedup is claimed. Classical SA with a hard budget is the strongest method here; BF-DCQO is the most gate-efficient of the quantum methods tested.</p>
+    <p id="claim">Same QUBO, same scoring. P(opt) is the share of samples that are the best plan within budget. P(budget) is the share that stay within budget. The circuits are simulated. No quantum advantage is claimed.</p>
     <p id="src-line">${esc(sourceLine())}</p>
+    <section class="bcard"><h2>Four methods on the same QUBO</h2>${fairTableHTML()}</section>
     <section class="bcard"><h2>Gap to the certified optimum</h2>${gapHtml}</section>
     <section class="bcard"><h2>Per-shot quality vs circuit cost</h2>${shotHtml}</section>
     <section class="bcard"><h2>Does the circuit help?</h2>${pairSVG(shot, Hstar)}</section>
@@ -2145,6 +2233,11 @@ function storeCSV(name, rows) {
   const cols = Object.keys(rows[0] || {});
   const tag = rows.map((r) => ({...r, file: name}));
   if (cols.includes("p_opt") && cols.includes("solver")) {
+    const tier = rows[0] && rows[0].tier;
+    if (tier === "small" || tier === "medium") {
+      state.sources.instance = state.sources.instance.filter((r) => r.file !== name).concat(tag);
+      return;
+    }
     state.sources.cmp = state.sources.cmp.filter((r) => r.file !== name).concat(tag);
     return;
   }
@@ -2155,6 +2248,14 @@ function storeCSV(name, rows) {
   }
   if (cols.includes("H") && cols.includes("solver")) {
     state.sources.benchmark = state.sources.benchmark.filter((r) => r.file !== name).concat(tag);
+    return;
+  }
+  if (cols.includes("cell_ids") && cols.includes("method") && cols.includes("size")) {
+    state.sources.plans = rows;
+    return;
+  }
+  if (cols.includes("cell_id") && cols.includes("method") && cols.includes("size")) {
+    state.sources.planCells = rows;
     return;
   }
   throw new Error("unrecognised table");
@@ -2191,9 +2292,67 @@ async function loadFiles(files) {
     }
   }
   $("err").innerHTML = errs.join(" ");
+  materializePlans();
   if (!state.demoSet && focusDemo()) state.demoSet = true;
-  if (added || benchHasAny()) { stopPlay(); render(); }
+  if (added || state.runs.length || benchHasAny()) { stopPlay(); render(); }
   else paintDataStrip();
+}
+function planSolver(method) {
+  if (method.includes("BF-DCQO")) return "bfdcqo-plan";
+  if (method.includes("Ket SA")) return "ket-sa";
+  return "exact";
+}
+function materializePlans() {
+  const keep = current() && current().name;
+  state.runs = state.runs.filter((r) => !r.synthetic);
+  const plans = state.sources.plans;
+  const base = state.runs.find((r) => (r.instance.free_ids || []).length >= 100);
+  if (!plans || !base) {
+    const back = state.runs.findIndex((r) => r.name === keep);
+    if (back >= 0) state.active = back;
+    return;
+  }
+  const seen = new Map();
+  for (const row of state.sources.planCells || []) {
+    const key = row.size + "|" + row.method;
+    if (!seen.has(key)) seen.set(key, []);
+    seen.get(key).push(Number(row.cell_id));
+  }
+  for (const p of plans) {
+    if (p.size !== "large") continue;
+    const ids = String(p.cell_ids || "").split(";").filter(Boolean).map(Number);
+    const listed = seen.get(p.size + "|" + p.method);
+    if (listed && listed.slice().sort((a, b) => a - b).join(";") !== ids.slice().sort((a, b) => a - b).join(";")) continue;
+    const visible = base.instance.free_ids.slice();
+    const data = {
+      solver: planSolver(p.method),
+      seed: 0,
+      synthetic: true,
+      instance: base.instance,
+      reference: base.reference,
+      initial: {visible, selected: [], H: 4, budget_spent: 0},
+      steps: [{
+        step: 1, phase: "fill", chunk: [], swap: [], revealed: [],
+        visible, tabu: [], selected: ids, added: [], removed: [],
+        H: Number(p.H), solver: planSolver(p.method),
+      }],
+    };
+    const name = p.method.replace("Fog of War, ", "plan: ");
+    validate(data);
+    const run = prepare(data, name);
+    const fin = run.frames[run.frames.length - 1];
+    fin.label = name;
+    fin.sub = "Cells from selected_plans.csv. Budget, coverage and connectivity are computed on this map. H is the recomputed value.";
+    fin.cursor = 0;
+    run.frames = [fin];
+    run.frame = 0;
+    run.series = [Number(p.H)];
+    run.synthetic = true;
+    run._audit = audit(run);
+    state.runs.push(run);
+  }
+  const back = state.runs.findIndex((r) => r.name === keep);
+  state.active = back >= 0 ? back : 0;
 }
 function focusDemo() {
   const i = state.runs.findIndex((r) => r.name === "fow_exact_0");
