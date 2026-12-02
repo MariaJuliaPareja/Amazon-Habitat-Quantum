@@ -268,6 +268,25 @@ cells) cannot be enumerated.
 
     python -I scripts/eigen_spectrum.py <conserv_parent> <data>
 
+**Energy landscape** (`figures/energy_landscape.png`, `figures/energy_landscape.py`,
+`results/landscape_local_minima.csv`) [measured, every plan enumerated]:
+- Left panels: H of every plan against budget used. The price line touches a cheaper plan first
+  (the duality gap in one picture).
+- Right panels: H of affordable plans against distance from the optimum. A trap is an affordable
+  plan that no affordable change improves.
+
+| | small | medium |
+|---|---|---|
+| traps for one-cell changes (budget enforced) | 150 | 5,965 |
+| traps when swaps (one cell in, one out) are also allowed | 1 | 2 |
+| best trap with swaps: H, cells from the optimum | 0.1462, 3 (799, 801, 811: also the price's lowest state) | -0.5907, 3 (784, 798, 799, 800, 801) |
+
+Reading: with one-cell changes, a plan near the full budget can only drop cells, so thousands of
+plans are dead ends for single-flip SA (the small/medium SA baseline uses single flips). With swaps
+almost none remain, so these landscapes have no tall barriers between good plans [inferred]. This
+does not support a tunnelling advantage at these sizes (see the literature sweep in the toolkit,
+`research/ch4_advantage_sweep.md`).
+
 ## 3f. Large lattice: all whole-map results (2026-12-01) [measured]
 
 200 free cells, beta = gamma = 0.05, area capped. H of the final plan, lower is better. All rows
