@@ -219,8 +219,8 @@ def f4():
         q = pd.read_csv(p)
         q = q[q.what.str.startswith("one state")]
         paths = [("ket", "Ket", "#0072B2"),
-                 ("quantum_info", "Qiskit reference simulator (used by the toolkit)", "#F2B28A"),
-                 ("Aer", "Qiskit Aer (not used in training)", "#D55E00")]
+                 ("quantum_info", "Qiskit reference simulator (toolkit before 2 Dec)", "#F2B28A"),
+                 ("Aer", "Qiskit Aer (toolkit since 2 Dec)", "#D55E00")]
         w = 0.26
         for j, (key, lab, c) in enumerate(paths):
             d = q[q.backend.str.contains(key)].sort_values("n")

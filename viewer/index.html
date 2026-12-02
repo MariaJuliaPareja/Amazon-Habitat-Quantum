@@ -2213,7 +2213,7 @@ function renderFinal() {
     <section class="bcard"><h2>Backends</h2>
       <img class="ffig" style="max-width:640px" src="../figures/final/f4_backends.png" alt="Seconds per circuit against qubits for Ket, Qiskit Aer and myQLM">
       ${ftable(T["backend_qaoa.csv"], [["tier", "instance"], ["backend", "backend"], ["method", "method"], ["circuit_evals", "evaluations", "int"], ["seconds", "seconds", "s"], ["p_opt", "P(optimal)", "p"], ["p_feas", "P(within budget)", "p"], ["tvd_vs_ket", "TVD vs Ket", "p"]])}
-      <p class="bnote">QAOA timings above: clean rerun on the laptop with nothing else running. Why Ket wins QAOA: the toolkit's Qiskit QAOA trains with Qiskit's reference simulator (quantum_info.Statevector) and uses Aer only for the final sampling. One training evaluation, per simulator path:</p>
+      <p class="bnote">QAOA timings above: clean rerun on the laptop with nothing else running. The toolkit's Qiskit QAOA trains on Aer since 2 Dec; before that it trained on Qiskit's reference simulator (quantum_info.Statevector), which made our first Qiskit timing about 8x slower than Ket's (results/final/backend_qaoa_pre_aer.csv). One training evaluation, per simulator path:</p>
       ${ftable(T["backend_qaoa_eval.csv"], [["n", "qubits", "int"], ["what", "what"], ["backend", "simulator path"], ["seconds_median", "seconds", "s"], ["fidelity_vs_ket", "fidelity vs Ket"]])}
       <p class="bnote">All quantum methods (QA, QAOA, BF-DCQO) run as state-vector simulations; no quantum hardware was used. SA runs on the CPU (dwave-samplers).</p>
     </section>`;

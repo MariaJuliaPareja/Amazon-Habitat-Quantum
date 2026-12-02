@@ -1,11 +1,11 @@
 tier,n,what,backend,seconds_median,reps,fidelity_vs_ket
 small,12,one state (one training evaluation),ket,0.0475,20,1.0
-small,12,one state (one training evaluation),qiskit quantum_info.Statevector (used in training),0.0222,20,1.0
-small,12,one state (one training evaluation),qiskit Aer statevector (not used),0.0173,20,1.0
+small,12,one state (one training evaluation),qiskit quantum_info.Statevector (toolkit before 2 Dec),0.0222,20,1.0
+small,12,one state (one training evaluation),qiskit Aer statevector (toolkit since 2 Dec),0.0173,20,1.0
 small,12,"final sampling, 200000 shots",ket,0.086,1,
 small,12,"final sampling, 200000 shots",qiskit Aer (used for final sampling),0.543,1,
 medium,20,one state (one training evaluation),ket,1.4888,5,1.0
-medium,20,one state (one training evaluation),qiskit quantum_info.Statevector (used in training),13.2072,5,1.0
-medium,20,one state (one training evaluation),qiskit Aer statevector (not used),0.6357,5,1.0
+medium,20,one state (one training evaluation),qiskit quantum_info.Statevector (toolkit before 2 Dec),13.2072,5,1.0
+medium,20,one state (one training evaluation),qiskit Aer statevector (toolkit since 2 Dec),0.6357,5,1.0
 medium,20,"final sampling, 200000 shots",ket,1.616,1,
 medium,20,"final sampling, 200000 shots",qiskit Aer (used for final sampling),1.979,1,
