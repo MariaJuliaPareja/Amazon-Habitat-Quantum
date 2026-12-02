@@ -150,6 +150,45 @@ ev_qi = float(ev[ev.backend.str.contains("quantum_info")].seconds_median.iloc[0]
 ev_aer = float(ev[ev.backend.str.contains("Aer")].seconds_median.iloc[0])
 qm = B.loc["medium"]
 qm_old = pd.read_csv(FIN / "backend_qaoa_pre_aer.csv").set_index(["tier", "backend"]).loc["medium"]
+_smp = EV[EV.what.str.startswith("final sampling")]
+smp = {(int(r.n), "ket" if r.backend == "ket" else "aer"): float(r.seconds_median)
+       for r in _smp.itertuples()}
+FQ = "FALQON 30 layers"
+falqon = {"small": _cs[_cs.solver == FQ].p_opt.mean(), "medium": _cm[_cm.solver == FQ].p_opt.mean()}
+CQ = "CVaR-QAOA p=3"
+cvar = {"small": _cs[_cs.solver == CQ].p_opt.mean(), "medium": _cm[_cm.solver == CQ].p_opt.mean()}
+
+
+def backend_table():
+    rows = [["simulator: what it is, why we used it", "pros", "cons"],
+            ["<b>Ket</b> (ket-lang): a quantum programming language embedded in Python, with a "
+             "Rust simulator. Main platform of our toolkit; the organisers offer extra "
+             "recognition to Ket projects [established].",
+             "(1) Live execution: a program can read the current state and choose its next "
+             "gate, so feedback methods are cheap. (2) Built-in Hamiltonian algebra, time "
+             "evolution and parameter-shift gradients. (3) Fastest sampling: 200,000 shots in "
+             f"{smp[(12, 'ket')]:.2f} s against {smp[(12, 'aer')]:.2f} s on Aer (12 qubits).",
+             f"(1) Slower state simulation: {t20['ket']:.1f} s per 20-qubit BF-DCQO state, "
+             f"{t20['qiskit']:.1f} s on Aer. (2) Single precision and an unseeded sampler: runs "
+             "are not exactly reproducible. (3) Poor scaling on large nodes (LNCC needs an "
+             "8-thread cap; its GPU engine gives no gain)."],
+            ["<b>Qiskit Aer</b>: IBM's high-performance simulator. The most widely used "
+             "reference, to check that Ket's states are right.",
+             f"(1) Fastest per state: {t20['qiskit']:.1f} s (BF-DCQO) and {ev_aer:.2f} s (QAOA "
+             "step) at 20 qubits. (2) Seeded, reproducible sampling. (3) Noise models for "
+             "hardware-like tests (not used here).",
+             "(1) Qiskit's default reference simulator is about "
+             f"{ev_qi / ev_aer:.0f}x slower than Aer; it hid Aer's speed in our toolkit. "
+             "(2) Reversed bit order (qubit 0 is the last bit) needs care. (3) Slower sampling "
+             f"than Ket ({smp[(20, 'aer')]:.1f} s against {smp[(20, 'ket')]:.1f} s, 20 qubits)."],
+            ["<b>myQLM</b>: Eviden's free version of the QLM software (CLinalg simulator). "
+             "The closest thing to LNCC's Qaptiva we could run on the team server.",
+             "(1) Same programming interface as LNCC's Qaptiva, so the code carries over. "
+             f"(2) States agree with Ket (fidelity &gt;= {T.fidelity_vs_ket.min():.7f}). "
+             "(3) Same seed, same large-map plan as Aer.",
+             f"(1) Slowest here: {t20['qlm']:.1f} s per 20-qubit state. (2) Not Qaptiva's fast "
+             "LinAlg simulator or its GPUs, which only LNCC has."]]
+    return table(rows, [50, 68, 68])
 
 
 def per_shot_table():
@@ -189,14 +228,9 @@ def qa_table():
              "Best per sample on the 20-cell parts, short circuits "
              f"({gates['BF-DCQO']:,.0f} two-qubit gates vs {gates['QA']:,.0f} for QA), no "
              "training loop, fits Fog of War."],
-            ["Why not run QA or QAOA on 200 cells?",
-             "Simulating 200 qubits needs 16 x 2^200 bytes. We have no quantum hardware."],
             ["Would it work on real hardware?",
              "Not tested. Our runs are noiseless; a 20-qubit BF-DCQO circuit with "
-             f"{gates['BF-DCQO']:,.0f} two-qubit gates is deep for today's devices [inferred]."],
-            ["Are the weights arbitrary?",
-             "beta and gamma are our choice and change the optimal plan; the budget weights "
-             "must be tuned per size (section 4)."]]
+             f"{gates['BF-DCQO']:,.0f} two-qubit gates is deep for today's devices [inferred]."]]
     return table(rows, [56, 130])
 
 
@@ -342,22 +376,22 @@ page2 = [
 # ------------------------------------------------------------------ page 3
 page3 = [
     P("7. Simulators: Ket, Qiskit Aer, myQLM", h2),
-    img("f4_backends.png", W * 0.76),
+    img("f4_backends.png", W * 0.50),
+    backend_table(),
     *bullets([
-        f"<b>Same circuit, same answer.</b> The BF-DCQO states agree to fidelity "
-        f"{T.fidelity_vs_ket.min():.7f} or better; at 20 qubits one state takes "
-        f"{t20['qiskit']:.1f} s on Qiskit Aer, {t20['ket']:.1f} s on Ket, {t20['qlm']:.1f} s "
-        "on myQLM (Eviden's free QLM software, CLinalg simulator, not LNCC). Same seed, same "
-        "large-map plan on Qiskit Aer and myQLM. [measured]",
         "<b>QAOA, clean reruns (laptop, nothing else running), medium, 120 evaluations:</b> "
         f"Ket {qm.loc['ket', 'seconds']:.0f} s, Qiskit {qm.loc['qiskit', 'seconds']:,.0f} s; "
         f"P(opt) {fp(qm.loc['ket', 'p_opt'])} vs {fp(qm.loc['qiskit', 'p_opt'])} (the classical "
         "optimiser takes a slightly different path on each). <b>Correction:</b> our first "
-        "rerun had Qiskit at "
-        f"{qm_old.loc['qiskit', 'seconds']:,.0f} s, because the toolkit's Qiskit QAOA trained on "
-        f"Qiskit's reference simulator ({ev_qi:.1f} s per 20-qubit state, against {ev_aer:.2f} s "
-        f"on Aer and {ev_ket:.2f} s on Ket). The toolkit now trains on Aer (same states); the "
-        "earlier Ket lead was our choice of simulator, not Ket's speed. [measured]",
+        f"rerun had Qiskit at {qm_old.loc['qiskit', 'seconds']:,.0f} s: the toolkit trained it on "
+        f"Qiskit's reference simulator ({ev_qi:.1f} s per state vs {ev_aer:.2f} s on Aer). Fixed; "
+        "Ket's earlier lead was our choice of simulator. [measured]",
+        "<b>Why live execution is unused.</b> None of the four methods needs a mid-run "
+        "measurement: each QAOA step rebuilds the state for new angles, each BF-DCQO "
+        "iteration restarts from a new product state, and QA follows a fixed schedule. The "
+        "method built on it, FALQON, scored below CVaR-QAOA: P(opt) "
+        f"{fp(falqon['small'])} vs {fp(cvar['small'])} on small, {fp(falqon['medium'])} vs "
+        f"{fp(cvar['medium'])} on medium. [measured, side method]",
     ]),
     P("8. No quantum advantage, of any kind", h2),
     *bullets([
@@ -415,20 +449,11 @@ page3 = [
       "about 5 % from a certified optimum; the classical baseline is better, and we say so."),
     Spacer(1, 2),
     qa_table(),
-    P("11. Limits and housekeeping", h2),
-    *bullets([
-        "Limits: beta and gamma are our choice; costs are a relative index and targets and "
-        "budget are the organisers' assumptions; one seed per large part; noiseless "
-        "simulation only; the budget weights were tuned with the solver itself. Large uses "
-        "beta = gamma = 0.05 with the area cap, small and medium 0.10 without: compare H "
-        "within a size only.",
-        "Branch <b>unification</b> (team repo, public); organisers' meta.json uncommitted. "
-        "Needs your accounts: open the PR; upload "
-        "C:\\Work\\exports\\final\\challenge4_final.ipynb to the team Colab (section 5 reads "
-        "results/final from the unification branch); tell the team what changed.",
-        "Other methods (null model, XY-QAOA, FALQON, RQAOA, Ket SA, PennyLane QAOA, teammates' "
-        "QPU summaries and more): results/final/OTHER_METHODS.md.",
-    ], small),
+    P("11. Limits", h2),
+    P("beta and gamma are our choice; costs, targets and budget are the organisers' "
+      "assumptions; one seed per large part; noiseless simulation only; the budget "
+      "weights were tuned with the solver itself; large uses beta = gamma = 0.05 with the area "
+      "cap, small and medium 0.10 without, so compare H within a size only.", small),
 ]
 
 
