@@ -18,6 +18,9 @@ NAMED = [
     "fow_exact_0.json",
     "fow_null_0.json",
     "fow_bfdcqo_0.json",
+    "fow_bfdcqo_toolkit_0.json",
+    "fow_bfdcqo_toolkit_1.json",
+    "fow_bfdcqo_toolkit_2.json",
     "large_benchmark.csv",
     "large_chunks.csv",
 ]

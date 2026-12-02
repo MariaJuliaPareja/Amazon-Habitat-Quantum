@@ -335,7 +335,8 @@ def _as_cell_ids(value, free_ids):
 
 
 def _extract_sa(data):
-    sa = _nested_get(data, "sa_best", "SA_best", "sa_H", "global_sa", "simulated_annealing")
+    sa = _nested_get(data, "sa_best", "SA_best", "sa_H", "global_sa", "simulated_annealing",
+                     "sa_hard", "sa_qubo")  # results/classical_large.json uses sa_hard, sa_qubo
     if isinstance(sa, dict):
         sa = _nested_get(sa, "H", "best", "energy", "H_best", "objective")
     if isinstance(sa, (int, float)) and not isinstance(sa, bool):
@@ -355,7 +356,7 @@ def load_reference(free_ids=None):
     path = _first_existing("results/classical_large.json")
     if path is not None:
         data = json.loads(path.read_text())
-        h = _nested_get(data, "H_star", "H", "objective", "energy", "best_H")
+        h = _nested_get(data, "H_star", "optimum", "H", "objective", "energy", "best_H")
         if isinstance(h, (int, float)) and not isinstance(h, bool):
             ref["H_star"] = float(h)
         cells = _as_cell_ids(

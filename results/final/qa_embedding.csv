@@ -1,0 +1,13 @@
+hardware,hardware_qubits,largest_clique,instance,logical_qubits,couplers,embeds,physical_qubits,max_chain
+Pegasus P16,5640,180,small,12,66,True,36,3
+Pegasus P16,5640,180,medium,20,190,True,60,3
+Pegasus P16,5640,180,large chunk,20,190,True,60,3
+Pegasus P16,5640,180,large (whole map),200,19900,False,,
+Zephyr Z12,4800,184,small,12,66,True,36,3
+Zephyr Z12,4800,184,medium,20,190,True,60,3
+Zephyr Z12,4800,184,large chunk,20,190,True,60,3
+Zephyr Z12,4800,184,large (whole map),200,19900,False,,
+Zephyr Z15,7440,232,small,12,66,True,36,3
+Zephyr Z15,7440,232,medium,20,190,True,60,3
+Zephyr Z15,7440,232,large chunk,20,190,True,60,3
+Zephyr Z15,7440,232,large (whole map),200,19900,True,2800,14

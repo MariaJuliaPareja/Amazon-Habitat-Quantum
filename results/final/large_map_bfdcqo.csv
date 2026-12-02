@@ -1,0 +1,4 @@
+method,backend,seed,chunks,seconds,gap_pct,mean_chunk_p_feas,H,coverage_term,connectivity_term,adjacent_pairs,links_to_reserves,blocks,isolated_blocks,cells,budget_used,forest_pct_target,flooded_forest_pct_target,wetland_pct_target,grassland_pct_target,cell_ids
+BF-DCQO (Fog of War),qiskit,0,40,606.7,4.979,0.9648,-1.79405,0.55595,-2.35,15,32,8,2,18,0.997,61.1,91.3,88.7,101.2,18;21;381;417;419;422;423;437;782;788;795;798;799;800;801;804;810;815
+BF-DCQO (Fog of War),qiskit,1,42,638.4,10.115,0.9713,-1.69708,0.50292,-2.2,16,28,7,2,18,0.9975,60.9,95.9,94.3,102.1,13;18;21;407;417;419;422;423;439;756;782;788;795;798;799;800;801;804
+BF-DCQO (Fog of War),qiskit,2,43,639.6,4.979,0.9662,-1.79405,0.55595,-2.35,15,32,8,2,18,0.997,61.1,91.3,88.7,101.2,18;21;381;417;419;422;423;437;782;788;795;798;799;800;801;804;810;815

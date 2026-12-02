@@ -205,8 +205,15 @@
   svg.chart { width: 100%; height: auto; display: block; }
   body.drag #mapwrap, body.drag #bench { outline: 3px dashed var(--blue); outline-offset: -6px; }
   #tabs { display: flex; gap: 6px; margin-top: 8px; }
-  #main[hidden], #bench[hidden] { display: none; }
-  #bench { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 36px; }
+  #main[hidden], #bench[hidden], #final[hidden] { display: none; }
+  #bench, #final { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 36px; }
+  .ffig { display: block; max-width: 100%; height: auto; margin: 10px 0 4px; }
+  .ftable { border-collapse: collapse; font-size: 13px; margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
+  .ftable th, .ftable td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .ftable th { color: var(--muted); font-weight: 600; }
+  .ftable td.num { text-align: right; }
+  .fdot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .fwrap { overflow-x: auto; }
   #claim {
     font-size: 16px; line-height: 1.4; background: #E7F0F8; border-radius: 10px;
     padding: 10px 12px; margin: 0 0 14px;
@@ -319,8 +326,9 @@
       </div>
       <p id="brand-sub">Habitat selection, one chunk at a time.</p>
       <div id="tabs" role="tablist">
-        <button id="tab-walk" type="button" role="tab" aria-pressed="true">Step through</button>
-        <button id="tab-bench" type="button" role="tab" aria-pressed="false">Benchmark</button>
+        <button id="tab-final" type="button" role="tab" aria-pressed="true">Final: four methods</button>
+        <button id="tab-walk" type="button" role="tab" aria-pressed="false">Step through</button>
+        <button id="tab-bench" type="button" role="tab" aria-pressed="false">Other methods</button>
       </div>
     </div>
     <div id="loader">
@@ -368,6 +376,7 @@
     </div>
   </div>
   <div id="bench" hidden></div>
+  <div id="final" hidden></div>
 </div>
 <script>
 const HABS = [
@@ -386,13 +395,16 @@ const EXPECTED = [
   "fow_exact_0.json",
   "fow_null_0.json",
   "fow_bfdcqo_0.json",
+  "fow_bfdcqo_toolkit_0.json",
+  "fow_bfdcqo_toolkit_1.json",
+  "fow_bfdcqo_toolkit_2.json",
   "large_benchmark.csv",
   "large_chunks.csv",
   "LARGE_COMPARE.md",
 ];
 const state = {
   runs: [], active: 0, compare: true, isolated: false, speed: 1, playing: false, timer: null,
-  tab: "walk", present: false, demoSet: false, sources: emptySources(),
+  tab: "final", final: null, present: false, demoSet: false, sources: emptySources(),
   manifest: null, fileStatus: {}, dataNote: "",
 };
 
@@ -414,6 +426,7 @@ function solverLabel(s) {
   const k = solverKey(s);
   if (k === "exact") return "exact";
   if (k === "bfdcqo") return "BF-DCQO";
+  if (k === "bfdcqo_toolkit") return "BF-DCQO (toolkit)";
   if (k === "null") return "null model";
   return k;
 }
@@ -421,6 +434,7 @@ function solverNote(s) {
   const k = solverKey(s);
   if (k === "exact") return "exact chunk solve (classical brute force), not quantum";
   if (k === "bfdcqo") return "BF-DCQO chunk solve";
+  if (k === "bfdcqo_toolkit") return "toolkit BF-DCQO chunk solve (6 iterations x 4,000 shots, Qiskit Aer)";
   if (k === "null") return "null model: each chunk is left unchanged";
   return "";
 }
@@ -878,7 +892,10 @@ function capCaption(model) {
   if (model.kind === "start") return "No chunk yet. Nothing has been spent.";
   if (model.kind === "final") return "Final plan. The explore cap is no longer drawn. Total spend is still within B.";
   if (model.cap == null) return "Fill phase: the per-chunk cap is off, so a chunk may use any money left. Total spend still cannot pass B.";
-  return `Explore cap on this chunk: ${money(model.cap)} (what the chunk already holds, plus 50% of the money still free). That caps the chunk, not the whole plan. Total spend cannot pass B.`;
+  const run = current();
+  const frac = run && run.instance && run.instance.params ? run.instance.params.cap : null;
+  const share = frac == null ? "a share" : `${Math.round(100 * frac)}%`;
+  return `Explore cap on this chunk: ${money(model.cap)} (what the chunk already holds, plus ${share} of the money still free). That caps the chunk, not the whole plan. Total spend cannot pass B.`;
 }
 function paintMetrics(run, model) {
   const scale = Math.max(1.15, ...HABS.map((h) => model.cov[h.id] ? model.cov[h.id].pct : 0));
@@ -1061,9 +1078,12 @@ function render() {
   $("scrub").disabled = idle;
   $("main").hidden = state.tab !== "walk";
   $("bench").hidden = state.tab !== "bench";
+  $("final").hidden = state.tab !== "final";
   paintDataStrip();
   paintTable();
+  $("table-wrap").style.display = state.tab === "final" ? "none" : "";
   if (state.tab === "bench") renderBench();
+  if (state.tab === "final") renderFinal();
   if (idle) {
     $("metrics").innerHTML = "";
     $("legend").innerHTML = "";
@@ -1808,10 +1828,7 @@ function budgetStory() {
       ? state.sources.chunks.filter((r) => asBool(r.selected))
       : state.sources.chunks;
     unb = {equals: sel.filter((r) => asBool(r.unbalanced_penalty_min_is_opt)).length, n: sel.length, scope: "large_chunks.csv"};
-  } else if (state.sources.md && !state.sources.cmp.length) {
-    const m = state.sources.md.text.match(/minimum is the constrained optimum on (\d+) of (\d+)/i);
-    if (m) unb = {equals: Number(m[1]), n: Number(m[2]), scope: state.sources.mdName};
-  } else if (state.sources.md && !unb) {
+  } else if (state.sources.md) {
     const m = state.sources.md.text.match(/minimum is the constrained optimum on (\d+) of (\d+)/i);
     if (m) unb = {equals: Number(m[1]), n: Number(m[2]), scope: state.sources.mdName};
   }
@@ -2117,7 +2134,7 @@ function renderBench() {
   const runs = state.runs;
   const picker = runs.length ? `<label>Loaded run <select id="bench-run">${runs.map((r, i) => `<option value="${i}" ${i === state.active ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>` : "";
   root.innerHTML = `
-    <p id="claim">No quantum speedup is claimed. Classical SA with a hard budget is the strongest method here; BF-DCQO is the most gate-efficient of the quantum methods tested.</p>
+    <p id="claim">Methods tried before the final comparison (null model, plain QAOA, SA with a hard budget, project BF-DCQO, and others). No quantum speedup is claimed. The four-method comparison is in the Final tab; the index of these files is results/final/OTHER_METHODS.md.</p>
     <p id="src-line">${esc(sourceLine())}</p>
     <section class="bcard"><h2>Gap to the certified optimum</h2>${gapHtml}</section>
     <section class="bcard"><h2>Per-shot quality vs circuit cost</h2>${shotHtml}</section>
@@ -2125,11 +2142,89 @@ function renderBench() {
     <section class="bcard"><h2>Budget encoding</h2>${budgetHtml}</section>
     <section class="bcard"><h2>Habitat targets</h2>${picker}${hab.svg}<p class="bcaption">${esc(hab.caption)}</p><p class="bnote">Percent of each habitat target (already protected plus cells in the plan). The 100% line is the soft target. Passing it is overshoot, not a requirement. Targets remain soft: this budget cannot meet all four.</p></section>`;
 }
+const FINAL_FILES = ["summary.csv", "large_map.csv", "backend_qaoa.csv", "qa_embedding.csv", "qa_qpu.csv"];
+const FCOL = {"SA": "#257de0", "QA": "#f47230", "QAOA": "#00b894", "BF-DCQO": "#f2a600", "optimum": "#191919"};
+async function loadFinal() {
+  state.final = {loading: true, tables: {}, missing: []};
+  for (const name of FINAL_FILES) {
+    try {
+      const res = await fetch("../results/final/" + name, {cache: "no-store"});
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      state.final.tables[name] = parseCSV(await res.text());
+    } catch (e) {
+      state.final.missing.push(name);
+    }
+  }
+  state.final.loading = false;
+  if (state.tab === "final") renderFinal();
+}
+function fnum(v, kind) {
+  if (v === "" || v == null) return "";
+  const x = Number(v);
+  if (!Number.isFinite(x)) return v === "inf" ? "never" : esc(String(v));
+  if (kind === "p") return x === 0 ? "0" : (x >= 0.01 ? x.toFixed(3) : x.toExponential(1));
+  if (kind === "int") return Math.round(x).toLocaleString("en-GB");
+  if (kind === "s") return x < 10 ? x.toFixed(2) : x.toFixed(1);
+  if (kind === "pct") return x.toFixed(1) + " %";
+  return String(v);
+}
+function ftable(rows, cols) {
+  if (!rows || !rows.length) return `<p class="bmiss">not loaded</p>`;
+  const head = cols.map((c) => `<th>${esc(c[1])}</th>`).join("");
+  const body = rows.map((r) => "<tr>" + cols.map(([key, , kind]) => {
+    if (key === "family") return `<td><span class="fdot" style="background:${FCOL[r.family] || "#8c8c8c"}"></span>${esc(r.family)}</td>`;
+    return kind ? `<td class="num">${fnum(r[key], kind)}</td>` : `<td>${esc(r[key] == null ? "" : r[key])}</td>`;
+  }).join("") + "</tr>").join("");
+  return `<div class="fwrap"><table class="ftable"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+function renderFinal() {
+  const root = $("final");
+  if (!root) return;
+  const http = location.protocol === "http:" || location.protocol === "https:";
+  if (!http) {
+    root.innerHTML = `<p id="claim">This tab reads results/final/ and figures/final/. Serve the repository root (python -m http.server) and open /viewer/.</p>`;
+    return;
+  }
+  if (!state.final) { loadFinal(); root.innerHTML = `<p class="bnote">Loading results/final/ ...</p>`; return; }
+  if (state.final.loading) return;
+  const T = state.final.tables;
+  const order = {"small": 0, "medium": 1, "large chunks": 2};
+  const summary = (T["summary.csv"] || []).slice().sort((a, b) => (order[a.instance] - order[b.instance]));
+  const miss = state.final.missing.length ? `<p class="bnote">Missing: ${esc(state.final.missing.join(", "))}.</p>` : "";
+  root.innerHTML = `
+    <p id="claim">Four methods, one QUBO per instance, one scoring rule: simulated annealing (SA), quantum annealing (QA), QAOA and BF-DCQO. Every sample is scored by the true objective H; a plan counts only if it is within budget. No quantum advantage is claimed: classical SA is the baseline and, on the full 200-cell map, the strongest method.</p>
+    <p id="src-line">Source: results/final/*.csv (scripts/final_tables.py) and figures/final/*.png (figures/final_figures.py).</p>
+    ${miss}
+    <section class="bcard"><h2>Per sample: optimal plan and plan within budget</h2>
+      <img class="ffig" src="../figures/final/f1_pershot.png" alt="P(optimal) and P(within budget) per sample for the four methods on small, medium and the 20-cell subproblems of the large map">
+      <p class="bcaption">Small (12 cells) and medium (20 cells) are enumerated, so the optimum is exact. The large map is measured on 7 subproblems of 20 cells taken from the Fog-of-War loop (median shown). SA lands on the cheapest priced plan, not the optimum, so its P(optimal) is 0 while almost all its samples are within budget.</p>
+      ${ftable(summary, [["family", "method"], ["variant", "variant"], ["instance", "instance"], ["p_opt", "P(optimal)", "p"], ["p_feas", "P(within budget)", "p"], ["samples_to_99", "samples for 99 %", "int"], ["circuit_evals", "circuit evaluations", "int"], ["two_qubit_gates", "2-qubit gates", "int"]])}
+    </section>
+    <section class="bcard"><h2>Large map, 200 cells</h2>
+      <img class="ffig" src="../figures/final/f2_large_map.png" alt="Gap of the final plan to the certified optimum for each run">
+      <img class="ffig" src="../figures/final/f5_maps.png" alt="Hex maps of the certified optimum, the BF-DCQO plan and the SA plan">
+      <p class="bcaption">Fog of War is used only for BF-DCQO (20-qubit chunks). SA runs on all 200 variables at once; the budget encoding decides how close it gets. QA and QAOA cannot run on 200 variables here (hardware embedding and simulation limits, rows below).</p>
+      ${ftable(T["large_map.csv"], [["family", "method"], ["variant", "variant"], ["run", "run", "int"], ["H", "H"], ["gap_pct", "gap", "pct"], ["note", "note"]])}
+    </section>
+    <section class="bcard"><h2>Why a price on cost misses the optimum</h2>
+      <img class="ffig" style="max-width:640px" src="../figures/final/f3_duality.png" alt="Medium instance: every plan by cost and H, with the price line">
+      <p class="bcaption">With the budget written as a price (mu times cost), the lowest priced plan on medium is a cheaper plan, not the optimum within budget. A sampler that solves the priced QUBO perfectly still misses the optimum. This is the duality gap; it explains SA and the D-Wave QPU on small and medium.</p>
+    </section>
+    <section class="bcard"><h2>Backends</h2>
+      <img class="ffig" style="max-width:640px" src="../figures/final/f4_backends.png" alt="Seconds per circuit against qubits for Ket, Qiskit Aer and myQLM">
+      ${ftable(T["backend_qaoa.csv"], [["tier", "instance"], ["backend", "backend"], ["method", "method"], ["circuit_evals", "evaluations", "int"], ["seconds", "seconds", "s"], ["p_opt", "P(optimal)", "p"], ["p_feas", "P(within budget)", "p"], ["tvd_vs_ket", "TVD vs Ket", "p"]])}
+      <p class="bnote">D-Wave QPU (teammates' runs, 1000 reads each):</p>
+      ${ftable(T["qa_qpu.csv"], [["instance", "instance"], ["reads", "reads", "int"], ["annealing_time_us", "anneal (us)", "int"], ["wall_seconds", "wall (s)", "s"], ["p_feas", "P(within budget)", "p"], ["p_opt", "P(optimal)", "p"], ["gap_to_opt", "best gap (H)"]])}
+      <p class="bnote">Clique embedding of each instance on ideal D-Wave graphs (no QPU call):</p>
+      ${ftable(T["qa_embedding.csv"], [["hardware", "hardware"], ["instance", "instance"], ["logical_qubits", "variables", "int"], ["embeds", "embeds"], ["physical_qubits", "physical qubits", "int"], ["max_chain", "longest chain", "int"]])}
+    </section>`;
+}
 function setTab(tab) {
   if (tab !== "walk") stopPlay();
   state.tab = tab;
   $("tab-walk").setAttribute("aria-pressed", String(tab === "walk"));
   $("tab-bench").setAttribute("aria-pressed", String(tab === "bench"));
+  $("tab-final").setAttribute("aria-pressed", String(tab === "final"));
   render();
 }
 function addRun(data, name) {
@@ -2309,6 +2404,7 @@ $("clear").addEventListener("click", () => {
 });
 $("tab-walk").addEventListener("click", () => setTab("walk"));
 $("tab-bench").addEventListener("click", () => setTab("bench"));
+$("tab-final").addEventListener("click", () => setTab("final"));
 $("bench").addEventListener("change", (e) => {
   if (e.target.id !== "bench-run") return;
   state.active = Number(e.target.value);
