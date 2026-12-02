@@ -62,13 +62,63 @@ def _grid(ax, axis="y"):
     ax.set_axisbelow(True)
 
 
+def f0():
+    """The QUBO every method samples, each term labelled with the challenge hint it encodes."""
+    terms = [
+        (r"$\sum_h \left(1 - \frac{\sum_i a_{ih}\,x_i}{D_h}\right)^2$", "#0072B2",
+         "habitat term", "every habitat needs its share:\n0 when each target is met exactly"),
+        (r"$-\ \beta \sum_{\langle i,j\rangle} x_i\,x_j$", "#009E73",
+         "connectivity term", "fragments are weaker than blocks:\nrewards protected neighbours"),
+        (r"$-\ \gamma \sum_i p_i\,x_i$", "#CC79A7",
+         "reserve term", "attach to existing reserves:\nrewards cells next to reserves"),
+        (r"$+\ \mu\,\frac{\sum_i c_i\,x_i}{B}$", "#E69F00",
+         "budget term", "land has a price: the rule\ncost of the plan ≤ B, as energy"),
+    ]
+    with plt.rc_context({"mathtext.fontset": "cm"}):
+        fig = plt.figure(figsize=(7.3, 1.9))
+        r = fig.canvas.get_renderer()
+        y_eq, y_lab = 0.78, 0.45
+        t = fig.text(0.02, y_eq, r"$H_{\mathrm{QUBO}}(x)\ =\ $", fontsize=14, va="center",
+                     color=INK)
+        x = t.get_window_extent(r).transformed(fig.transFigure.inverted()).x1
+        gap = 0.012
+        for k, (tex, c, name, hint) in enumerate(terms):
+            t = fig.text(x, y_eq, tex, fontsize=14, va="center", color=INK)
+            bb = t.get_window_extent(r).transformed(fig.transFigure.inverted())
+            xc = (bb.x0 + bb.x1) / 2
+            xl = 0.02 + 0.245 * k + 0.11  # label centres spread evenly under the formula
+            fig.add_artist(plt.Line2D([bb.x0 + 0.01, bb.x1 - 0.005], [bb.y0 - 0.02] * 2,
+                                      color=c, lw=2, transform=fig.transFigure))
+            fig.patches.append(FancyBboxPatch((xl - 0.105, y_lab - 0.25), 0.21, 0.31,
+                                              transform=fig.transFigure,
+                                              boxstyle="round,pad=0,rounding_size=0.02",
+                                              facecolor=CARD, edgecolor=c, lw=1.2))
+            fig.text(xl, y_lab, name, fontsize=8, fontweight="bold", color=INK, ha="center",
+                     va="center")
+            fig.text(xl, y_lab - 0.13, hint, fontsize=6.5, color=MUTED, ha="center",
+                     va="center", linespacing=1.3)
+            fig.add_artist(matplotlib.patches.FancyArrowPatch(
+                (xc, bb.y0 - 0.03), (xl, y_lab + 0.065), transform=fig.transFigure,
+                arrowstyle="-|>", mutation_scale=8, color=c, lw=1.2))
+            x = bb.x1 + gap
+        fig.text(0.02, 0.03, r"$x_i = 1$: protect cell $i$;  $a_{ih}$: hectares of habitat $h$ in "
+                 r"cell $i$;  $D_h$: hectares still missing for habitat $h$;  $p_i$: protected "
+                 r"neighbours of $i$;  $c_i$: cost of $i$;  $B$: budget." "\n"
+                 r"Fog of War replaces the price by the unbalanced penalty "
+                 r"$-\lambda_1 g + \lambda_2 g^2$, $g = (B - c \cdot x)/s$.  On large, $a_{ih}$ "
+                 r"is capped at $D_h$.  Towns and mines are not variables.", fontsize=6.5,
+                 color=MUTED, va="bottom", linespacing=1.4)
+        _save(fig, "f0_hamiltonian.png")
+        plt.close(fig)
+
+
 def f1():
     s = pd.read_csv(FIN / "summary.csv")
     sim = s
     rnd = {"small": 2.0**-12, "medium": 2.0**-20, "large chunks": 2.0**-20}
     inst = ("small", "medium", "large chunks")
     names = ("small\n12 cells", "medium\n20 cells", "large: 20-cell\nsubproblems")
-    fig, axes = plt.subplots(1, 2, figsize=(7.3, 2.45), gridspec_kw=dict(width_ratios=[1.4, 1]))
+    fig, axes = plt.subplots(1, 2, figsize=(7.3, 1.95), gridspec_kw=dict(width_ratios=[1.4, 1]))
     w = 0.19
     for col, ax, title in (("p_opt", axes[0], "P(sample is the optimal plan)"),
                            ("p_feas", axes[1], "P(sample is within budget)")):
@@ -109,7 +159,7 @@ def f1():
 
 def f2():
     lm = pd.read_csv(FIN / "large_map.csv")
-    fig, ax = plt.subplots(figsize=(6.3, 2.4))
+    fig, ax = plt.subplots(figsize=(6.3, 2.2))
     sa = lm[lm.family == "SA"]
     rows = [("SA, whole map: penalty tuned for 200 cells", "SA",
              sa[sa.variant.str.contains("tuned on the whole map")]),
@@ -286,7 +336,7 @@ def f5():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for f in (f1, f2, f3, f4, f5):
+    for f in (f0, f1, f2, f3, f4, f5):
         f()
         print("done", f.__name__, flush=True)
 

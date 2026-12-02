@@ -272,39 +272,22 @@ page1 = [
       "every plan can still be checked, and <b>large</b> (200), \"too large for one circuit\", "
       "which must be broken down. The organisers ask three things: <b>how you encode the "
       "budget, how often your circuit returns good plans within budget, and how your method "
-      "would scale</b>. They state that nobody expects a quantum speedup at this size and that "
-      "quantum advantage is not a requirement; the technical judges score the classical "
+      "would scale</b>. Quantum advantage is not required, and the judges score the classical "
       "baseline, the quantum methodology, and benchmarking with scaling. [established]"),
     P("2. Our model: one energy H per plan, lower is better", h2),
     P("Each free cell i is one variable (one qubit): x<sub>i</sub> = 1 means \"protect it\". "
-      "Each hint of the challenge becomes one term of H:"),
-    table([["challenge hint", "term in H", "what it does"],
-           ["Every habitat needs its share",
-            "sum<sub>h</sub> (1 - u<sub>h</sub>)<super>2</super>, u<sub>h</sub> = share of the "
-            "missing hectares of habitat h that the plan covers",
-            "0 when every target is met exactly; grows with the shortfall"],
-           ["Fragments are weaker than blocks",
-            "- beta x (number of neighbouring pairs both protected)",
-            "rewards contiguous blocks"],
-           ["Attach to existing reserves",
-            "- gamma x sum<sub>i</sub> p<sub>i</sub> x<sub>i</sub>, p<sub>i</sub> = protected "
-            "neighbours of cell i", "rewards cells next to reserves"],
-           ["Land has a price", "rule: sum<sub>i</sub> c<sub>i</sub> x<sub>i</sub> &lt;= B",
-            "the budget; how it enters H is question 1"],
-           ["Some land is not available", "towns and mines are not variables",
-            "already protected land counts toward targets"]],
-          [42, 84, 60]),
-    P(f"beta = gamma = {info['small']['beta']:.2f} on small and medium, "
-      f"{info['large']['beta']:.2f} on large (plus a cap so one cell cannot over-cover a "
-      "habitat). These weights are our choice. [established from the code]", small),
+      "Each hint of the challenge becomes one term; the first three terms are H, the last is "
+      "the budget term (how it is written is question 1). Already protected land counts "
+      f"toward the targets. beta = gamma = {info['small']['beta']:.2f} on small and medium, "
+      f"{info['large']['beta']:.2f} on large; these weights are our choice. [established "
+      "from the code]"),
+    img("f0_hamiltonian.png", W),
     P("3. How we compared four methods fairly", h2),
     *bullets([
-        "<b>Four methods.</b> SA: classical simulated annealing (dwave-samplers on the CPU), "
-        "the baseline. QA: quantum annealing, simulated as a digitized circuit. QAOA: "
-        "variational circuit (CVaR, p = 3) trained by a classical optimiser. BF-DCQO: a "
-        "counterdiabatic circuit whose bias fields are updated from its own best samples. "
-        "<b>No quantum hardware</b>: QA, QAOA and BF-DCQO are simulated (Ket; Qiskit Aer and "
-        "myQLM as checks).",
+        "<b>Four methods.</b> SA: classical simulated annealing (CPU), the baseline. QA: "
+        "quantum annealing as a digitized circuit. QAOA: variational circuit (CVaR, p = 3). "
+        "BF-DCQO: counterdiabatic circuit whose bias fields learn from its best samples. "
+        "<b>No quantum hardware</b>: the three circuits are simulated.",
         "<b>Same input, same scoring.</b> In each table all four sample the same QUBO (H plus "
         "the budget term), and every sample is checked against the true H and the budget.",
         "<b>Three numbers per method.</b> P(opt): share of samples that are exactly the best "
@@ -449,13 +432,13 @@ page3 = [
     img("f4_backends.png", W),
     backend_table(),
     *bullets([
-        "<b>QAOA, clean reruns (laptop, nothing else running), medium, 120 evaluations:</b> "
-        f"Ket {qm.loc['ket', 'seconds']:.0f} s, Qiskit {qm.loc['qiskit', 'seconds']:,.0f} s; "
-        f"P(opt) {fp(qm.loc['ket', 'p_opt'])} vs {fp(qm.loc['qiskit', 'p_opt'])} (the classical "
-        "optimiser takes a slightly different path on each). <b>Correction:</b> our first "
-        f"rerun had Qiskit at {qm_old.loc['qiskit', 'seconds']:,.0f} s: the toolkit trained it on "
-        f"Qiskit's reference simulator ({ev_qi:.1f} s per state vs {ev_aer:.2f} s on Aer). Fixed; "
-        "Ket's earlier lead was our choice of simulator. [measured]",
+        "<b>QAOA, medium, 120 evaluations (laptop, clean):</b> Ket "
+        f"{qm.loc['ket', 'seconds']:.0f} s, Qiskit {qm.loc['qiskit', 'seconds']:,.0f} s; P(opt) "
+        f"{fp(qm.loc['ket', 'p_opt'])} vs {fp(qm.loc['qiskit', 'p_opt'])}. <b>Correction:</b> our "
+        "first run had Qiskit at "
+        f"{qm_old.loc['qiskit', 'seconds']:,.0f} s because the toolkit trained it on Qiskit's "
+        f"reference simulator ({ev_qi:.1f} s per state vs {ev_aer:.2f} s on Aer); fixed. "
+        "[measured]",
         "<b>Why live execution is unused.</b> None of the four methods needs a mid-run "
         "measurement: each QAOA step rebuilds the state for new angles, each BF-DCQO "
         "iteration restarts from a new product state, and QA follows a fixed schedule. The "
@@ -463,13 +446,7 @@ page3 = [
         f"{fp(falqon['small'])} vs {fp(cvar['small'])} on small, {fp(falqon['medium'])} vs "
         f"{fp(cvar['medium'])} on medium. [measured, side method]",
     ]),
-    P("10. For the pitch", h2),
-    P("<b>Three messages.</b> (1) One energy H turns every hint of the challenge into a term, "
-      "and four methods are compared on the same QUBO with the same scoring. (2) The budget "
-      "encoding is the main lever: the same SA goes from the optimum to 161 % off by changing "
-      "only the encoding. (3) Fog of War lets a 20-qubit method cover the 200-cell map at "
-      "about 5 % from a certified optimum; the classical baseline is better, and we say so."),
-    Spacer(1, 2),
+    P("10. For the pitch: questions a judge may ask", h2),
     qa_table(),
     P("11. Limits", h2),
     P("beta and gamma are our choice; costs, targets and budget are the organisers' "
