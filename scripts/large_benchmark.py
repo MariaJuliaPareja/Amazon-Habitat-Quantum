@@ -10,7 +10,7 @@ Rows (one per run) go to results/large_benchmark.csv:
            evolution. If bfdcqo does not beat this, the circuit adds nothing.
 - sa:      simulated annealing on all 200 cells at once, budget as a hard constraint (moves that
            overspend are rejected), same objective. Classical baseline, no chunking.
-All runs use the official meta.json and FogOfWar's objective (beta = gamma = 0.05).
+All runs use the official meta.json and FogOfWar's objective (weights from src/config.py).
 
 usage: python -I scripts/large_benchmark.py <solver> <runs> [out_csv]
        <runs> is a count N (runs 0..N-1) or a range a:b (runs a..b-1)
@@ -29,14 +29,16 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+import config as C  # noqa: E402
 import fog_of_war_demo as F  # noqa: E402
 from bf_dcqo import chunk_problem, solve_chunk_bfdcqo  # noqa: E402
 from prepare_data import load_cells  # noqa: E402
 
-BF_KW = dict(n_iter=6, shots=4000, top=0.1, hx=1.0, warm=0.5)  # as fog_of_war_demo --solver bfdcqo
+BF_KW = C.BF_PROJECT  # as fog_of_war_demo --solver bfdcqo
 
 
-def bf_null(S, lin, cost, B, x0, seed, n_iter=6, shots=4000, top=0.1, hx=1.0, warm=0.5):
+def bf_null(S, lin, cost, B, x0, seed, n_iter=BF_KW["n_iter"], shots=BF_KW["shots"],
+            top=BF_KW["top"], hx=BF_KW["hx"], warm=BF_KW["warm"]):
     """bf_dcqo's loop with the circuit replaced by sampling its start state (no CD evolution)."""
     rng = np.random.default_rng(seed)
     S = (S + S.T) / 2
@@ -68,7 +70,7 @@ def bf_null(S, lin, cost, B, x0, seed, n_iter=6, shots=4000, top=0.1, hx=1.0, wa
     return best_x
 
 
-def global_sa(fw, seed, sweeps=2000):
+def global_sa(fw, seed, sweeps=C.SA_WHOLE_MAP_SWEEPS):
     """Metropolis on all cells, hard budget, geometric cooling, start empty. Moves: flip one cell,
     or swap a chosen cell for an unchosen one (at full budget, single flips alone get stuck)."""
     rng = np.random.default_rng(seed)
@@ -126,7 +128,7 @@ def describe(fw, x):
     edges = sum(a in sel and b in sel for a, b in fw.g["free_edges"])
     links = sum(p for c, p in fw.g["protected_neighbors"].items() if c in sel)
     H = fw.energy(x)
-    link_term = -0.05 * edges - 0.05 * links
+    link_term = -fw.beta * edges - fw.gamma * links
     seen, blocks, isolated = set(), 0, 0
     for c in sel:
         if c in seen:

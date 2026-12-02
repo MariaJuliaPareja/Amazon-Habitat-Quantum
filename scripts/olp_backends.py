@@ -24,12 +24,14 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-
+sys.path.insert(0, str(ROOT / "src"))
 from qhack import bfdcqo as _bf  # noqa: E402
 from qhack.ket_backend import bf_dcqo_state as ket_state  # noqa: E402
 from qhack.qlm_backend import bf_dcqo_state as qlm_state_raw  # noqa: E402
 from qhack.qlm_backend import make_qpu  # noqa: E402
 from qhack.qubo import QUBO  # noqa: E402
+
+import config as C  # noqa: E402
 
 _AER = None
 _QPU = {}
@@ -148,7 +150,8 @@ def job_timing(b, Instance, data, out):
                              couplings=len(q.quadratic)))
 
 
-def metropolis_hard(inst, q0, seed, restarts=10_000, sweeps=30):
+def metropolis_hard(inst, q0, seed, restarts=C.SA_RESTARTS["restarts"],
+                    sweeps=C.SA_RESTARTS["sweeps"]):
     """SA restarts with the budget as a hard constraint (as scripts/quantum_compare.py)."""
     n = inst.N
     rng = np.random.default_rng(seed)
@@ -183,9 +186,8 @@ def job_solve(b, Instance, data, out, seeds):
         q0 = b.model(inst, 0.0)
         e0 = b.energies(q0, X)
         kstar = int(np.flatnonzero(feas)[np.argmin(e0[feas])])
-        opt = float(e0[kstar])
-        near = feas & (e0 <= opt + 0.01 * abs(opt))
-        mu = next(float(m) for m in np.geomspace(0.01, 100, 41)
+        near = b.near_mask(inst, e0, feas)
+        mu = next(float(m) for m in C.geomspace(C.MU_GRID_SMALL_MEDIUM)
                   if feas[np.argmin(b.energies(b.model(inst, m), X))])
         q = b.model(inst, mu)
 
@@ -212,7 +214,9 @@ def job_solve(b, Instance, data, out, seeds):
                     return {int(k): int(c) for k, c in zip(ks, cs, strict=True)}
 
                 t = time.perf_counter()
-                r = _bf.bf_loop(q, sample, 10, 0.02, 5.0, True, seed, None)
+                tk = C.BF_TOOLKIT
+                r = _bf.bf_loop(q, sample, tk["n_iter"], tk["cvar_alpha"], tk["kappa"],
+                                tk["signed_final"], seed, None)
                 secs = time.perf_counter() - t
                 keys = [k for c in r.all_counts for k in c if feas[k]]
                 best = min(keys, key=lambda k: e0[k]) if keys else None
