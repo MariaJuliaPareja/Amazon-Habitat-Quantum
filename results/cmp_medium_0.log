@@ -1,0 +1,25 @@
+medium n=20 couplings=190 k_opt=6 n_near=5
+  uniform random               p_opt 9.54e-07 p_near 4.77e-06 p_feas 0.01 evals 0 cnot 0 0.0s
+  SA restarts (same QUBO)      p_opt 0.00e+00 p_near 3.48e-01 p_feas 0.75 evals 0 cnot 0 0.4s
+  SA restarts (hard budget)    p_opt 9.00e-03 p_near 2.00e-02 p_feas 1.00 evals 0 cnot 0 0.3s
+  BF-DCQO (10 iterations)      p_opt 5.28e-04 p_near 1.30e-01 p_feas 0.35 evals 10 cnot 1520 46.6s
+  BF-DCQO last iteration       p_opt 6.98e-07 p_near 8.53e-01 p_feas 0.89 evals 10 cnot 1520 0.0s
+  DCQO, no bias (1 shot type)  p_opt 3.36e-06 p_near 2.46e-05 p_feas 0.02 evals 1 cnot 1520 0.0s
+  digitized annealing K=50     p_opt 2.50e-04 p_near 1.95e-03 p_feas 0.35 evals 1 cnot 19000 7.6s
+  QAOA p=1                     p_opt 5.00e-06 p_near 3.00e-05 p_feas 0.08 evals 34 cnot 380 64.5s
+  QAOA p=3                     p_opt 3.40e-04 p_near 2.37e-03 p_feas 0.56 evals 120 cnot 1140 185.0s
+  CVaR-QAOA p=3                p_opt 7.55e-04 p_near 7.91e-03 p_feas 0.67 evals 120 cnot 1140 205.1s
+  warm-start QAOA p=1          p_opt 7.50e-05 p_near 3.85e-04 p_feas 0.23 evals 32 cnot 380 55.3s
+  FALQON 30 layers             p_opt 6.00e-05 p_near 4.10e-04 p_feas 0.16 evals 30 cnot 11400 2125.2s
+  RQAOA (single answer)        p_opt 0.00e+00 p_near 1.00e+00 p_feas 1.00 evals -1 cnot 380 110.9s
+  XY-QAOA p=2, no penalty k=3  p_opt 0.00e+00 p_near 0.00e+00 p_feas 1.00 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, no penalty k=4  p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.97 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, no penalty k=5  p_opt 0.00e+00 p_near 4.20e-04 p_feas 0.30 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, no penalty sweep k=3..5 p_opt 0.00e+00 p_near 1.40e-04 p_feas 0.76 evals 360 cnot 920 192.6s
+  XY-QAOA p=2, penalty k=3     p_opt 0.00e+00 p_near 0.00e+00 p_feas 1.00 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, penalty k=4     p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.99 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, penalty k=5     p_opt 0.00e+00 p_near 5.00e-04 p_feas 0.48 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, penalty sweep k=3..5 p_opt 0.00e+00 p_near 1.67e-04 p_feas 0.82 evals 360 cnot 920 197.5s
+  uniform random at k=3        p_opt 0.00e+00 p_near 0.00e+00 p_feas 1.00 evals 0 cnot 0 0.0s
+  uniform random at k=4        p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.96 evals 0 cnot 0 0.0s
+  uniform random at k=5        p_opt 0.00e+00 p_near 2.58e-04 p_feas 0.28 evals 0 cnot 0 0.0s

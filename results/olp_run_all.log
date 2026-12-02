@@ -1,0 +1,64 @@
+2026-11-30 20:37:39 start
+2026-11-30 20:37:40 timing done (exit 1)
+2026-11-30 20:37:41 solve done (exit 1)
+2026-11-30 20:47:30 timing done (exit 0)
+2026-11-30 20:59:16 large qiskit run 0 done (exit 0)
+2026-11-30 21:07:03 solve done (exit 0)
+2026-11-30 21:23:13 large ket run 0 done (exit 0)
+2026-11-30 22:26:28 large qlm run 0 done (exit 0)
+Traceback (most recent call last):
+  File "/home/pululunga/ahq/scripts/olp_summary.py", line 45, in <module>
+    s = read("olp_solve.csv")
+        ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/scripts/olp_summary.py", line 15, in read
+    return pd.read_csv(p, keep_default_na=False) if p.exists() else None
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/.venv/lib/python3.12/site-packages/pandas/io/parsers/readers.py", line 1876, in read_csv
+    return _read(filepath_or_buffer, kwds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/.venv/lib/python3.12/site-packages/pandas/io/parsers/readers.py", line 431, in _read
+    return parser.read(nrows)
+           ^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/.venv/lib/python3.12/site-packages/pandas/io/parsers/readers.py", line 3071, in read
+    ) = self._engine.read(  # type: ignore[attr-defined]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/.venv/lib/python3.12/site-packages/pandas/io/parsers/c_parser_wrapper.py", line 297, in read
+    chunks = self._reader.read_low_memory(nrows)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "pandas/_libs/parsers.pyx", line 1041, in pandas._libs.parsers.TextReader.read_low_memory
+  File "pandas/_libs/parsers.pyx", line 1182, in pandas._libs.parsers.TextReader._read_rows
+  File "pandas/_libs/parsers.pyx", line 1149, in pandas._libs.parsers.TextReader._tokenize_rows
+  File "pandas/_libs/parsers.pyx", line 1170, in pandas._libs.parsers.TextReader._check_tokenize_status
+  File "pandas/_libs/parsers.pyx", line 4400, in pandas._libs.parsers.raise_parser_error
+pandas.errors.ParserError: Error tokenizing data. C error: Expected 9 fields in line 3, saw 10
+
+2026-11-30 22:40:12 large qiskit run 1 done (exit 0)
+2026-11-30 23:07:25 large ket run 1 done (exit 0)
+2026-12-01 00:19:51 large qlm run 1 done (exit 0)
+Traceback (most recent call last):
+  File "/home/pululunga/ahq/scripts/olp_summary.py", line 45, in <module>
+    s = read("olp_solve.csv")
+        ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/scripts/olp_summary.py", line 15, in read
+    return pd.read_csv(p, keep_default_na=False) if p.exists() else None
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/.venv/lib/python3.12/site-packages/pandas/io/parsers/readers.py", line 1876, in read_csv
+    return _read(filepath_or_buffer, kwds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/.venv/lib/python3.12/site-packages/pandas/io/parsers/readers.py", line 431, in _read
+    return parser.read(nrows)
+           ^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/.venv/lib/python3.12/site-packages/pandas/io/parsers/readers.py", line 3071, in read
+    ) = self._engine.read(  # type: ignore[attr-defined]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pululunga/ahq/.venv/lib/python3.12/site-packages/pandas/io/parsers/c_parser_wrapper.py", line 297, in read
+    chunks = self._reader.read_low_memory(nrows)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "pandas/_libs/parsers.pyx", line 1041, in pandas._libs.parsers.TextReader.read_low_memory
+  File "pandas/_libs/parsers.pyx", line 1182, in pandas._libs.parsers.TextReader._read_rows
+  File "pandas/_libs/parsers.pyx", line 1149, in pandas._libs.parsers.TextReader._tokenize_rows
+  File "pandas/_libs/parsers.pyx", line 1170, in pandas._libs.parsers.TextReader._check_tokenize_status
+  File "pandas/_libs/parsers.pyx", line 4400, in pandas._libs.parsers.raise_parser_error
+pandas.errors.ParserError: Error tokenizing data. C error: Expected 9 fields in line 3, saw 10
+
+2026-12-01 00:19:53 all done

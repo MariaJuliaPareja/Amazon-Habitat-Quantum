@@ -1,0 +1,7 @@
+solver,run,chunks,seconds,H,coverage_term,connectivity_term,adjacent_pairs,links_to_reserves,blocks,isolated_blocks,cells,budget_used,forest_pct_target,flooded_forest_pct_target,wetland_pct_target,grassland_pct_target
+BF-DCQO toolkit [qiskit],0,40,1295.0,-1.79405,0.55595,-2.35,15,32,8,2,18,0.997,61.1,91.3,88.7,101.2
+BF-DCQO toolkit [ket],0,31,1435.1,-1.80735,0.54265,-2.35,17,30,7,1,18,0.9891,60.8,95.4,88.6,102.6
+BF-DCQO toolkit [qlm],0,40,3793.6,-1.79405,0.55595,-2.35,15,32,8,2,18,0.997,61.1,91.3,88.7,101.2
+BF-DCQO toolkit [qiskit],1,42,820.4,-1.69708,0.50292,-2.2,16,28,7,2,18,0.9975,60.9,95.9,94.3,102.1
+BF-DCQO toolkit [ket],1,36,1631.5,-1.70432,0.49568,-2.2,16,28,7,1,18,0.9988,60.8,98.8,94.4,102.0
+BF-DCQO toolkit [qlm],1,42,4343.8,-1.69708,0.50292,-2.2,16,28,7,2,18,0.9975,60.9,95.9,94.3,102.1

@@ -1,0 +1,86 @@
+{
+  "small": {
+    "n": 12,
+    "budget": 15609.0,
+    "beta": 0.1,
+    "gamma": 0.1,
+    "clip": false,
+    "offset": 4.0,
+    "n_edges": 23,
+    "opt_H": 0.13819809526814897,
+    "opt_cells": [
+      798,
+      799,
+      801,
+      804
+    ],
+    "n_feasible": 233,
+    "mu_H_units": 2.0,
+    "priced_min_cells": [
+      799,
+      801,
+      811
+    ],
+    "priced_min_H": 0.14615330927098125,
+    "duality_gap": true
+  },
+  "medium": {
+    "n": 20,
+    "budget": 22472.1,
+    "beta": 0.1,
+    "gamma": 0.1,
+    "clip": false,
+    "offset": 4.0,
+    "n_edges": 40,
+    "opt_H": -0.602816957843336,
+    "opt_cells": [
+      21,
+      23,
+      798,
+      799,
+      800,
+      801
+    ],
+    "n_feasible": 10281,
+    "mu_H_units": 3.169786384922228,
+    "priced_min_cells": [
+      798,
+      799,
+      800,
+      801,
+      804
+    ],
+    "priced_min_H": -0.5656797813849819,
+    "duality_gap": true
+  },
+  "large": {
+    "n": 200,
+    "budget": 74157.9,
+    "beta": 0.05,
+    "gamma": 0.05,
+    "clip": true,
+    "offset": 4.0,
+    "n_edges": 512,
+    "opt_H": -1.8880521828857018,
+    "opt_cells": [
+      21,
+      417,
+      419,
+      422,
+      423,
+      437,
+      708,
+      757,
+      758,
+      782,
+      788,
+      795,
+      798,
+      799,
+      800,
+      801,
+      804,
+      810
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+official budget B = 74,157.9; mu = 2.362
+31 chunks, 64 frames -> results\large_fow_bfdcqo_seed0.gif
+final H = -1.8136; budget used 99.9%; protected by us: 18 cells; visible 165/200
+{'forest': '61%', 'flooded_forest': '92%', 'wetland': '90%', 'grassland': '101%'}

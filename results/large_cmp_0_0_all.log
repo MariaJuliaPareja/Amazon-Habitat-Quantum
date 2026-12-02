@@ -1,0 +1,30 @@
+chunk row 0: k=20 couplings=190 k_opt=8 n_near=1 mu=2.66 penalty-min-feasible=True duality_gap=True
+  BF-DCQO toolkit [ket]              p_opt 2.58e-03 p_near 2.58e-03 p_feas 0.89 evals 10 cnot 1520 198.3s
+  BF-DCQO toolkit [qiskit]           p_opt 2.58e-03 p_near 2.58e-03 p_feas 0.89 evals 10 cnot 1520 43.3s
+  uniform random                     p_opt 9.54e-07 p_near 9.54e-07 p_feas 0.07 evals 0 cnot 0 0.0s
+  SA restarts (same QUBO)            p_opt 0.00e+00 p_near 0.00e+00 p_feas 1.00 evals 0 cnot 0 0.9s
+  SA restarts (hard budget)          p_opt 4.90e-03 p_near 4.90e-03 p_feas 1.00 evals 0 cnot 0 0.5s
+  BF-DCQO project (6 x 4000, warm)   p_opt 1.00e-03 p_near 1.00e-03 p_feas 0.92 evals 6 cnot -1 92.2s
+  BF-DCQO project, last iteration    p_opt 2.25e-03 p_near 2.25e-03 p_feas 0.88 evals 6 cnot -1 0.0s
+  null model (project loop, no circuit) p_opt 2.50e-04 p_near 2.50e-04 p_feas 0.47 evals 0 cnot 0 0.1s
+  BF-DCQO (10 iterations)            p_opt 2.58e-03 p_near 2.58e-03 p_feas 0.89 evals 10 cnot 1520 399.0s
+  BF-DCQO last iteration             p_opt 3.26e-05 p_near 3.26e-05 p_feas 1.00 evals 10 cnot 1520 0.0s
+  DCQO, no bias                      p_opt 3.44e-04 p_near 3.44e-04 p_feas 0.56 evals 1 cnot 1520 0.0s
+  digitized annealing K=50           p_opt 1.93e-03 p_near 1.93e-03 p_feas 0.96 evals 1 cnot 19000 144.3s
+  QAOA p=1                           p_opt 4.50e-05 p_near 4.50e-05 p_feas 0.82 evals 41 cnot 380 240.7s
+  QAOA p=3                           p_opt 1.01e-03 p_near 1.01e-03 p_feas 0.92 evals 120 cnot 1140 1175.7s
+  CVaR-QAOA p=3                      p_opt 7.30e-04 p_near 7.30e-04 p_feas 0.88 evals 120 cnot 1140 1230.6s
+  warm-start QAOA p=1                p_opt 8.00e-05 p_near 8.00e-05 p_feas 0.87 evals 41 cnot 380 235.1s
+  RQAOA (single answer)              p_opt 0.00e+00 p_near 0.00e+00 p_feas 1.00 evals -1 cnot 380 365.9s
+  XY-QAOA p=2, no penalty k=7        p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.19 evals 89 cnot 920 0.0s
+  XY-QAOA p=2, no penalty k=8        p_opt 3.50e-05 p_near 3.50e-05 p_feas 0.00 evals 88 cnot 920 0.0s
+  XY-QAOA p=2, no penalty k=9        p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.00 evals 115 cnot 920 0.0s
+  XY-QAOA p=2, no penalty sweep k=7..9 p_opt 1.17e-05 p_near 1.17e-05 p_feas 0.07 evals 292 cnot 920 2804.1s
+  XY-QAOA p=2, penalty k=7           p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.51 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, penalty k=8           p_opt 5.00e-05 p_near 5.00e-05 p_feas 0.01 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, penalty k=9           p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.00 evals 120 cnot 920 0.0s
+  XY-QAOA p=2, penalty sweep k=7..9  p_opt 1.67e-05 p_near 1.67e-05 p_feas 0.17 evals 360 cnot 920 3190.1s
+  uniform random at k=7              p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.24 evals 0 cnot 0 0.0s
+  uniform random at k=8              p_opt 7.94e-06 p_near 7.94e-06 p_feas 0.00 evals 0 cnot 0 0.0s
+  uniform random at k=9              p_opt 0.00e+00 p_near 0.00e+00 p_feas 0.00 evals 0 cnot 0 0.0s
+  FALQON 30 layers                   p_opt 4.30e-04 p_near 4.30e-04 p_feas 0.67 evals 30 cnot 11400 26919.7s

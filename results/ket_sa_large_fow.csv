@@ -1,0 +1,3 @@
+solver,run,chunks,seconds,H,coverage_term,connectivity_term,adjacent_pairs,links_to_reserves,blocks,isolated_blocks,cells,budget_used,forest_pct_target,flooded_forest_pct_target,wetland_pct_target,grassland_pct_target
+"Fog of War + Ket SA [lagrange, 100 sweeps, 14 runs/chunk]",0,27,871.9,-1.44856,0.65144,-2.1,17,25,6,0,17,0.9175,58.7,89.6,91.9,110.1
+"Fog of War + Ket SA [lagrange, 100 sweeps, 14 runs/chunk]",1,27,963.3,-1.44856,0.65144,-2.1,17,25,6,0,17,0.9175,58.7,89.6,91.9,110.1

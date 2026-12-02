@@ -1,0 +1,13 @@
+solver,mu_rule,mu,seed,reads,seconds,p_feas,p_opt,H,gap_pct,budget_used,cells
+"SA (dwave-samplers), whole map",MU by the config rule,3.221,0,1000,14.37,0.876,0.0,-1.847269,2.16,0.9988,21;419;423;757;758;782;787;788;795;798;799;800;801;803;804;809;810;811
+"SA (dwave-samplers), whole map",MU by the config rule,3.221,1,1000,14.55,0.881,0.0,-1.847269,2.16,0.9988,21;419;423;757;758;782;787;788;795;798;799;800;801;803;804;809;810;811
+"SA (dwave-samplers), whole map",MU by the config rule,3.221,2,1000,14.71,0.876,0.0,-1.787742,5.313,0.965,21;417;419;422;423;708;755;757;782;788;795;798;799;800;801;804;810;815
+"SA (dwave-samplers), whole map",teammates' MU,6.9394,0,1000,11.41,1.0,0.0,1.152543,161.044,0.2909,18;19;708;761;795
+"SA (dwave-samplers), whole map",teammates' MU,6.9394,1,1000,11.46,1.0,0.0,1.152543,161.044,0.2909,18;19;708;761;795
+"SA (dwave-samplers), whole map",teammates' MU,6.9394,2,1000,11.13,1.0,0.0,1.152543,161.044,0.2909,18;19;708;761;795
+"SA (dwave-samplers), whole map",unbalanced penalty (as BF-DCQO chunks),nan,0,1000,24.59,1.0,0.0,-1.31105,30.561,0.8202,21;417;419;422;423;708;757;781;788;795;798;799;800;801;804
+"SA (dwave-samplers), whole map",unbalanced penalty (as BF-DCQO chunks),nan,1,1000,25.23,1.0,0.0,-1.31105,30.561,0.8202,21;417;419;422;423;708;757;781;788;795;798;799;800;801;804
+"SA (dwave-samplers), whole map",unbalanced penalty (as BF-DCQO chunks),nan,2,1000,24.92,1.0,0.0,-1.31105,30.561,0.8202,21;417;419;422;423;708;757;781;788;795;798;799;800;801;804
+"SA (dwave-samplers), whole map","unbalanced penalty, tuned on the whole map",nan,0,1000,22.63,0.669,0.01,-1.888052,0.0,0.9978,21;417;419;422;423;437;708;757;758;782;788;795;798;799;800;801;804;810
+"SA (dwave-samplers), whole map","unbalanced penalty, tuned on the whole map",nan,1,1000,22.45,0.657,0.019,-1.888052,0.0,0.9978,21;417;419;422;423;437;708;757;758;782;788;795;798;799;800;801;804;810
+"SA (dwave-samplers), whole map","unbalanced penalty, tuned on the whole map",nan,2,1000,22.54,0.648,0.011,-1.888052,0.0,0.9978,21;417;419;422;423;437;708;757;758;782;788;795;798;799;800;801;804;810

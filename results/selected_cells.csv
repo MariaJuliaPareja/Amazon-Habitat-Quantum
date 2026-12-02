@@ -1,0 +1,81 @@
+size,method,cell_id
+small,exact optimum,798
+small,exact optimum,799
+small,exact optimum,801
+small,exact optimum,804
+small,"Ket SA, best of 56 runs",799
+small,"Ket SA, best of 56 runs",801
+small,"Ket SA, best of 56 runs",811
+small,"BF-DCQO toolkit, best of 10000 shots",798
+small,"BF-DCQO toolkit, best of 10000 shots",799
+small,"BF-DCQO toolkit, best of 10000 shots",801
+small,"BF-DCQO toolkit, best of 10000 shots",804
+medium,exact optimum,21
+medium,exact optimum,23
+medium,exact optimum,798
+medium,exact optimum,799
+medium,exact optimum,800
+medium,exact optimum,801
+medium,"Ket SA, best of 56 runs",798
+medium,"Ket SA, best of 56 runs",799
+medium,"Ket SA, best of 56 runs",800
+medium,"Ket SA, best of 56 runs",801
+medium,"Ket SA, best of 56 runs",803
+medium,"BF-DCQO toolkit, best of 10000 shots",21
+medium,"BF-DCQO toolkit, best of 10000 shots",23
+medium,"BF-DCQO toolkit, best of 10000 shots",798
+medium,"BF-DCQO toolkit, best of 10000 shots",799
+medium,"BF-DCQO toolkit, best of 10000 shots",800
+medium,"BF-DCQO toolkit, best of 10000 shots",801
+large,"Fog of War, exact chunks",21
+large,"Fog of War, exact chunks",417
+large,"Fog of War, exact chunks",419
+large,"Fog of War, exact chunks",422
+large,"Fog of War, exact chunks",423
+large,"Fog of War, exact chunks",708
+large,"Fog of War, exact chunks",757
+large,"Fog of War, exact chunks",781
+large,"Fog of War, exact chunks",782
+large,"Fog of War, exact chunks",788
+large,"Fog of War, exact chunks",795
+large,"Fog of War, exact chunks",798
+large,"Fog of War, exact chunks",799
+large,"Fog of War, exact chunks",800
+large,"Fog of War, exact chunks",801
+large,"Fog of War, exact chunks",804
+large,"Fog of War, exact chunks",810
+large,"Fog of War, exact chunks",820
+large,"Fog of War, Ket SA chunks",17
+large,"Fog of War, Ket SA chunks",19
+large,"Fog of War, Ket SA chunks",20
+large,"Fog of War, Ket SA chunks",21
+large,"Fog of War, Ket SA chunks",22
+large,"Fog of War, Ket SA chunks",23
+large,"Fog of War, Ket SA chunks",24
+large,"Fog of War, Ket SA chunks",26
+large,"Fog of War, Ket SA chunks",417
+large,"Fog of War, Ket SA chunks",422
+large,"Fog of War, Ket SA chunks",708
+large,"Fog of War, Ket SA chunks",782
+large,"Fog of War, Ket SA chunks",788
+large,"Fog of War, Ket SA chunks",795
+large,"Fog of War, Ket SA chunks",810
+large,"Fog of War, Ket SA chunks",815
+large,"Fog of War, Ket SA chunks",828
+large,"Fog of War, BF-DCQO project chunks",13
+large,"Fog of War, BF-DCQO project chunks",21
+large,"Fog of War, BF-DCQO project chunks",381
+large,"Fog of War, BF-DCQO project chunks",414
+large,"Fog of War, BF-DCQO project chunks",417
+large,"Fog of War, BF-DCQO project chunks",419
+large,"Fog of War, BF-DCQO project chunks",422
+large,"Fog of War, BF-DCQO project chunks",423
+large,"Fog of War, BF-DCQO project chunks",437
+large,"Fog of War, BF-DCQO project chunks",439
+large,"Fog of War, BF-DCQO project chunks",782
+large,"Fog of War, BF-DCQO project chunks",795
+large,"Fog of War, BF-DCQO project chunks",798
+large,"Fog of War, BF-DCQO project chunks",799
+large,"Fog of War, BF-DCQO project chunks",800
+large,"Fog of War, BF-DCQO project chunks",801
+large,"Fog of War, BF-DCQO project chunks",804
