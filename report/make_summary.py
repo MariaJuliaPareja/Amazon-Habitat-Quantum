@@ -24,7 +24,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
     Image,
-    PageBreak,
+    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -158,6 +158,11 @@ falqon = {"small": _cs[_cs.solver == FQ].p_opt.mean(), "medium": _cm[_cm.solver 
 CQ = "CVaR-QAOA p=3"
 cvar = {"small": _cs[_cs.solver == CQ].p_opt.mean(), "medium": _cm[_cm.solver == CQ].p_opt.mean()}
 
+_lb = pd.read_csv(ROOT / "results/large_benchmark.csv")
+gap_exact = 100 * (float(_lb[_lb.solver == "exact"].H.iloc[0]) - H_star) / abs(H_star)
+gap_greedy = 100 * (CL["greedy"]["E"] - H_star) / abs(H_star)
+slow_old = qm_old.loc["qiskit", "seconds"] / qm_old.loc["ket", "seconds"]
+
 
 def backend_table():
     rows = [["simulator: what it is, why we used it", "pros", "cons"],
@@ -212,18 +217,14 @@ def per_shot_table():
 def qa_table():
     rows = [["question a judge may ask", "short answer (numbers above)"],
             ["Is there a quantum advantage?",
-             "No, of any kind (section 8), and none is expected for this class (section 9)."],
+             "No, of any kind (section 7), and none is expected for this class (section 8)."],
             ["Then why quantum?",
              "One cell = one qubit, 20-cell chunks are hardware-sized, and the benchmark is "
-             "ready for hardware (section 9)."],
+             "ready for hardware (section 8)."],
             ["Why does SA score 0 on small and medium?",
              "Not because SA is weak: the price encoding makes a cheaper plan the minimum. With "
              f"the budget as a hard rule SA reaches {fp(sa_hard['small'])} / "
              f"{fp(sa_hard['medium'])}."],
-            ["How do you know the optimum?",
-             "Small and medium: every plan checked. Large: MILP proves it "
-             f"({CL['milp_highs']['time']:.0f} s, HiGHS and Gurobi agree). A yardstick, not a "
-             "competitor."],
             ["Why BF-DCQO for the large map?",
              "Best per sample on the 20-cell parts, short circuits "
              f"({gates['BF-DCQO']:,.0f} two-qubit gates vs {gates['QA']:,.0f} for QA), no "
@@ -241,6 +242,28 @@ page1 = [
       "(local name unified). Tags: [established] = from the challenge text or a proof; "
       "[measured] = from a script in the repo; [derived] = computed from measured numbers; "
       "[inferred] = our reading.", small),
+    P("Key findings", h2),
+    *bullets([
+        "<b>The budget encoding decides more than the solver.</b> The same SA on the full map "
+        f"ends {sa_tuned.gap_pct.astype(float).min():.1f} % or "
+        f"{sa_team.gap_pct.astype(float).max():.0f} % from the optimum depending only on how "
+        "the budget enters H (section 4). [measured]",
+        "<b>The circuits find the optimum, but there is no quantum advantage.</b> QA, QAOA and "
+        "BF-DCQO all sample the exact optimum and none dominates; a well set-up classical "
+        "solver does as well or better at every size (sections 5 and 7). [measured]",
+        "<b>Breaking the map into chunks costs little; the chunk solver costs most.</b> Fog of "
+        f"War with every 20-cell chunk solved exactly ends {gap_exact:.2f} % above H* (one "
+        f"run); with BF-DCQO, {rng(bf.gap_pct)}. [measured]",
+        "<b>This map is easy for classical methods.</b> Greedy ends "
+        f"{gap_greedy:.0f} % above H*, SA with the budget as a hard rule finds H* in "
+        f"{CL['sa_hard']['hits']} of {CL['sa_hard']['seeds']} seeds (about "
+        f"{CL['sa_hard']['time_mean']:.0f} s each), and MILP proves it in "
+        f"{CL['milp_highs']['time']:.0f} s. [measured]",
+        "<b>Classical computing does three jobs here.</b> It certifies the optimum "
+        "(enumeration, MILP), so P(opt) and the gaps can be measured at all; it sets the bar "
+        "(SA, greedy); and it holds the quantum part together (the Fog of War loop and budget "
+        "split, the optimiser inside QAOA, the bias-field updates of BF-DCQO). [inferred]",
+    ]),
     P("1. The challenge in one paragraph", h2),
     P("Choose which free hexagonal cells (36 km<super>2</super> each) of a landscape around Boa "
       "Vista to protect, without exceeding a budget B, so that each habitat gets close to its "
@@ -294,10 +317,10 @@ page1 = [
     ]),
     Spacer(1, 2),
     img("f1_pershot.png", W),
-    per_shot_table(),
-    P("Small: mean of 3 seeds; medium: seed 0 (SA: 3 seeds); large parts: median of the 7 "
-      "Fog-of-War subproblems of 20 cells that change the plan, one seed each. "
-      "[measured, results/final/summary.csv]", small),
+    KeepTogether([per_shot_table(), P(
+        "Small: mean of 3 seeds; medium: seed 0 (SA: 3 seeds); large parts: median of the 7 "
+        "Fog-of-War subproblems of 20 cells that change the plan, one seed each. "
+        "[measured, results/final/summary.csv]", small)]),
 ]
 
 # ------------------------------------------------------------------ page 2
@@ -359,8 +382,8 @@ page2 = [
       "money, cells chosen earlier can be released, and a last pass spends what is left "
       f"({n_chunks.min()}-{n_chunks.max()} chunks per run). QA and QAOA are measured on the "
       "20-cell parts only (Fog of War is reserved for BF-DCQO)."),
-    img("f2_large_map.png", W * 0.97),
-    *bullets([
+    img("f2_large_map.png", W * 0.86),
+    side(img("f5_maps.png", 104 * mm), bullets([
         f"<b>BF-DCQO in Fog of War ends {rng(bf.gap_pct)} above H*</b> (median "
         f"{bf.gap_pct.astype(float).median():.1f} %, {len(bf)} runs on three simulators). SA "
         f"with the tuned penalty reaches H* on {len(sa_tuned)} of {len(sa_tuned)} seeds "
@@ -369,37 +392,17 @@ page2 = [
         "<b>Answer:</b> breaking the map into 20-qubit chunks lets a circuit method cover 200 "
         "cells and land within about 5 % of the certified optimum; a well-encoded classical "
         "solver on the whole map does better. [measured / inferred]",
-    ]),
-    img("f5_maps.png", W * 0.80),
+    ]), 106),
 ]
 
 # ------------------------------------------------------------------ page 3
 page3 = [
-    P("7. Simulators: Ket, Qiskit Aer, myQLM", h2),
-    img("f4_backends.png", W * 0.50),
-    backend_table(),
+    P("7. No quantum advantage, of any kind", h2),
     *bullets([
-        "<b>QAOA, clean reruns (laptop, nothing else running), medium, 120 evaluations:</b> "
-        f"Ket {qm.loc['ket', 'seconds']:.0f} s, Qiskit {qm.loc['qiskit', 'seconds']:,.0f} s; "
-        f"P(opt) {fp(qm.loc['ket', 'p_opt'])} vs {fp(qm.loc['qiskit', 'p_opt'])} (the classical "
-        "optimiser takes a slightly different path on each). <b>Correction:</b> our first "
-        f"rerun had Qiskit at {qm_old.loc['qiskit', 'seconds']:,.0f} s: the toolkit trained it on "
-        f"Qiskit's reference simulator ({ev_qi:.1f} s per state vs {ev_aer:.2f} s on Aer). Fixed; "
-        "Ket's earlier lead was our choice of simulator. [measured]",
-        "<b>Why live execution is unused.</b> None of the four methods needs a mid-run "
-        "measurement: each QAOA step rebuilds the state for new angles, each BF-DCQO "
-        "iteration restarts from a new product state, and QA follows a fixed schedule. The "
-        "method built on it, FALQON, scored below CVaR-QAOA: P(opt) "
-        f"{fp(falqon['small'])} vs {fp(cvar['small'])} on small, {fp(falqon['medium'])} vs "
-        f"{fp(cvar['medium'])} on medium. [measured, side method]",
-    ]),
-    P("8. No quantum advantage, of any kind", h2),
-    *bullets([
-        "<b>Where SA misses (small, medium), the cause is the encoding, not quantum "
-        "effects.</b> SA minimises the priced QUBO well and lands on its minimum, a cheaper "
-        "plan. The circuits minimise it less sharply and spread their samples; since the best "
-        "sample within budget is scored by the true H, the optimum shows up among them. They "
-        "win there by being weaker optimisers of a misleading objective. [inferred]",
+        "<b>Where SA misses (small, medium), the cause is the encoding.</b> SA lands on the "
+        "priced minimum, a cheaper plan; the circuits spread their samples, so the optimum "
+        "shows up among them. They win there by optimising a misleading objective less "
+        "sharply. [inferred]",
         "<b>Against a properly set-up classical method, classical wins.</b> P(opt), small / "
         "medium / large parts: SA with the budget as a hard rule "
         + " / ".join(fp(sa_hard[i]) for i, _ in INST) + "; best circuit "
@@ -417,7 +420,7 @@ page3 = [
         "simulated QA; and the budget encoding matters more than quantum against classical. "
         "[measured]",
     ]),
-    P("9. Quantum justification: why use circuits here at all?", h2),
+    P("8. Quantum justification: why use circuits here at all?", h2),
     *bullets([
         "<b>The fit is natural, not the speed.</b> The model is a QUBO: one cell is one qubit "
         "and every term of H is a Z or ZZ rotation, so no reformulation is needed. The "
@@ -438,8 +441,27 @@ page3 = [
         "<b>What justifies the work instead:</b> 20-qubit chunks are hardware-sized, so Fog of "
         "War is a route a real device could take (not tested); the lessons on budget encoding, "
         "P(budget) and gate counts carry over to hardware; and the benchmark (same QUBO, same "
-        "scoring, certified optimum) is ready to rerun on one. Not checked: whether our "
-        "instance class is hard for classical solvers at all. [inferred]",
+        "scoring, certified optimum) is ready to rerun on one. Not checked: whether "
+        "larger instances of this class get hard for classical solvers (this one is not: key "
+        "findings). [inferred]",
+    ]),
+    P("9. Simulators: Ket, Qiskit Aer, myQLM", h2),
+    img("f4_backends.png", W),
+    backend_table(),
+    *bullets([
+        "<b>QAOA, clean reruns (laptop, nothing else running), medium, 120 evaluations:</b> "
+        f"Ket {qm.loc['ket', 'seconds']:.0f} s, Qiskit {qm.loc['qiskit', 'seconds']:,.0f} s; "
+        f"P(opt) {fp(qm.loc['ket', 'p_opt'])} vs {fp(qm.loc['qiskit', 'p_opt'])} (the classical "
+        "optimiser takes a slightly different path on each). <b>Correction:</b> our first "
+        f"rerun had Qiskit at {qm_old.loc['qiskit', 'seconds']:,.0f} s: the toolkit trained it on "
+        f"Qiskit's reference simulator ({ev_qi:.1f} s per state vs {ev_aer:.2f} s on Aer). Fixed; "
+        "Ket's earlier lead was our choice of simulator. [measured]",
+        "<b>Why live execution is unused.</b> None of the four methods needs a mid-run "
+        "measurement: each QAOA step rebuilds the state for new angles, each BF-DCQO "
+        "iteration restarts from a new product state, and QA follows a fixed schedule. The "
+        "method built on it, FALQON, scored below CVaR-QAOA: P(opt) "
+        f"{fp(falqon['small'])} vs {fp(cvar['small'])} on small, {fp(falqon['medium'])} vs "
+        f"{fp(cvar['medium'])} on medium. [measured, side method]",
     ]),
     P("10. For the pitch", h2),
     P("<b>Three messages.</b> (1) One energy H turns every hint of the challenge into a term, "
@@ -461,7 +483,17 @@ def main():
     doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm,
                             topMargin=10 * mm, bottomMargin=9 * mm,
                             title="Challenge 4: final comparison (internal)")
-    doc.build([*page1, PageBreak(), *page2, PageBreak(), *page3])
+    story, items = [], [*page1, *page2, *page3]
+    k = 0
+    while k < len(items):
+        it = items[k]
+        if isinstance(it, Paragraph) and it.style is h2 and k + 1 < len(items):
+            story.append(KeepTogether([it, items[k + 1]]))
+            k += 2
+        else:
+            story.append(it)
+            k += 1
+    doc.build(story)
     print("written", OUT.relative_to(ROOT))
 
 
