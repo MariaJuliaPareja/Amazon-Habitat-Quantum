@@ -1,7 +1,7 @@
-"""Internal 3-page summary of the final comparison (SA, QA, QAOA, BF-DCQO), written to be read
-before the pitch: the challenge's questions, how we answered them, what the results mean.
+"""Three-page results summary of the final comparison (SA, QA, QAOA, BF-DCQO): the challenge's
+questions, how we answered them, what the results mean.
 
-Output: report/internal_summary.pdf.
+Output: overview/results_summary.pdf.
 
 Every number is read from results/final/*.csv, results/olp_timing.csv, results/cmp_*.csv,
 results/large_cmp_*_all.csv, results/alt_ham_pershot.csv or results/classical_large.json;
@@ -33,7 +33,7 @@ from reportlab.platypus import (
 
 ROOT = Path(__file__).resolve().parents[1]
 FIN, FIG = ROOT / "results/final", ROOT / "figures/final"
-OUT = ROOT / "report/internal_summary.pdf"
+OUT = ROOT / "overview/results_summary.pdf"
 W = 186 * mm
 
 body = ParagraphStyle("body", fontName="Helvetica", fontSize=8.2, leading=10.2)
@@ -237,9 +237,9 @@ def qa_table():
 
 # ------------------------------------------------------------------ page 1
 page1 = [
-    P("Challenge 4, Amazon habitat: what we did, what we found, what to say", h1),
-    P("Internal summary for Kevin, 2 Dec 2026. Code: branch <b>unification</b> of the team repo "
-      "(local name unified). Tags: [established] = from the challenge text or a proof; "
+    P("Challenge 4, Amazon habitat: what we did and what we found", h1),
+    P("Results summary, 2 Dec 2026. Code: branch <b>unification</b> of the team repo. "
+      "Tags: [established] = from the challenge text or a proof; "
       "[measured] = from a script in the repo; [derived] = computed from measured numbers; "
       "[inferred] = our reading.", small),
     P("Key findings", h2),
@@ -446,7 +446,7 @@ page3 = [
         f"{fp(falqon['small'])} vs {fp(cvar['small'])} on small, {fp(falqon['medium'])} vs "
         f"{fp(cvar['medium'])} on medium. [measured, side method]",
     ]),
-    P("10. For the pitch: questions a judge may ask", h2),
+    P("10. Questions a reader may ask", h2),
     qa_table(),
     P("11. Limits", h2),
     P("beta and gamma are our choice; costs, targets and budget are the organisers' "
@@ -459,7 +459,7 @@ page3 = [
 def main():
     doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm,
                             topMargin=10 * mm, bottomMargin=9 * mm,
-                            title="Challenge 4: final comparison (internal)")
+                            title="Challenge 4: results summary")
     story, items = [], [*page1, *page2, *page3]
     k = 0
     while k < len(items):

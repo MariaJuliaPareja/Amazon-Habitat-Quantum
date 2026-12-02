@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from unified_score import Tier  # noqa: E402
 
 FIN, OUT = ROOT / "results/final", ROOT / "figures/final"
-# Style of viewer/index.html: warm paper, cards with a thin rounded border, Okabe-Ito colours
+# Style of overview/viewer.html: warm paper, cards with a thin rounded border, Okabe-Ito colours
 # with dark outlines, Segoe UI.
 COL = {"SA": "#0072B2", "QA": "#CC79A7", "QAOA": "#009E73", "BF-DCQO": "#E69F00"}
 INK, MUTED, GRID, REF = "#1F2328", "#5B6169", "#E3DED4", "#8A8F96"

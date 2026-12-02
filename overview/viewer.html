@@ -2182,7 +2182,7 @@ function renderFinal() {
   if (!root) return;
   const http = location.protocol === "http:" || location.protocol === "https:";
   if (!http) {
-    root.innerHTML = `<p id="claim">This tab reads results/final/ and figures/final/. Serve the repository root (python -m http.server) and open /viewer/.</p>`;
+    root.innerHTML = `<p id="claim">This tab reads results/final/ and figures/final/. Serve the repository root (python -m http.server) and open /overview/viewer.html.</p>`;
     return;
   }
   if (!state.final) { loadFinal(); root.innerHTML = `<p class="bnote">Loading results/final/ ...</p>`; return; }
