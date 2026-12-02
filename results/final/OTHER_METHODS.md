@@ -33,5 +33,16 @@ Notes
 - The XY-QAOA and null-model rows are excluded from the final comparison by Kevin's scope rule
   (2 Dec): the final QAOA is the repo's `run_qaoa(p=3, cvar_alpha=0.1)`.
 - `fow_null_0.json` stays as it is; it is not used by any final output.
+- Null-model finding (kept here, not in the final comparison: it would remove BF-DCQO's circuit
+  from the project). `results/large_benchmark.csv` (30 Nov, project BF-DCQO, 5 runs each) on the
+  200-cell map: the null model ended at H = -1.87385 to -1.77294, four of its five runs on plans
+  the project BF-DCQO runs also reached, in 2.7-4.7 s per run against 330-570 s. On the 20-cell
+  chunks (median of 7, `results/large_cmp_*_0_all.csv`) its P(opt) is 3.8e-4, against 1.3e-4
+  for the project BF-DCQO and 2.6e-3 for the toolkit BF-DCQO of the final comparison. This null
+  copies the project loop, so it is not the matched control for the toolkit version (that would
+  be the toolkit's S99 null, not run on Challenge 4) [measured].
+- Fog of War with exact chunk solves (same file, one run) ends at H = -1.87385, 0.75 % above the
+  certified optimum: the decomposition itself costs little (used in the PDF, section 7)
+  [measured / derived].
 - QA in the final comparison is simulated only (digitized annealing); we have no quantum hardware
   (Kevin, 2 Dec).
